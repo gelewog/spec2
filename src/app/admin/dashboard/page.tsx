@@ -1,0 +1,751 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useTheme } from '@/lib/theme-context';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
+import { Badge } from '@/components/ui/badge';
+import {
+  Smartphone,
+  Building2,
+  Newspaper,
+  Users,
+  Eye,
+  TrendingUp,
+  TrendingDown,
+  Plus,
+  Edit,
+  Play,
+  Database,
+  Server,
+  Shield,
+  Clock,
+  Activity,
+  Download,
+  Filter,
+  Calendar,
+  ArrowUpRight,
+  ArrowDownRight,
+  Zap,
+  BarChart3,
+  PieChart,
+  LineChart
+} from 'lucide-react';
+
+// Mock data dengan lebih banyak detail
+const mockStats = {
+  totalDevices: { current: 1247, previous: 1180, change: 5.7, target: 1500 },
+  totalBrands: { current: 87, previous: 82, change: 6.1, target: 100 },
+  totalNewsArticles: { current: 342, previous: 298, change: 14.8, target: 400 },
+  totalUsers: { current: 15483, previous: 14201, change: 9.0, target: 20000 },
+  pageViews: {
+    today: 8234,
+    week: 52847,
+    month: 198456,
+    chartData: [12000, 19000, 15000, 25000, 22000, 30000, 28000, 35000, 30000, 32000, 40000, 45000]
+  },
+  popularDevices: [
+    { id: '1', name: 'iPhone 15 Pro Max', views: 15420, trend: 'up', change: 12.5, category: 'Flagship' },
+    { id: '2', name: 'Samsung Galaxy S24 Ultra', views: 13891, trend: 'up', change: 8.3, category: 'Flagship' },
+    { id: '3', name: 'Google Pixel 8 Pro', views: 11256, trend: 'down', change: -3.2, category: 'Flagship' },
+    { id: '4', name: 'OnePlus 12', views: 9874, trend: 'up', change: 15.7, category: 'Flagship' },
+    { id: '5', name: 'Xiaomi 14 Pro', views: 8932, trend: 'up', change: 22.1, category: 'Flagship' }
+  ]
+};
+
+const mockActivities = [
+  { id: '1', type: 'device', description: 'Added new device: iPhone 15 Pro Max', timestamp: '2025-10-31T10:30:00', user: 'John Doe', userId: 'u1', timeAgo: '2 minutes ago', icon: '📱', priority: 'high' },
+  { id: '2', type: 'brand', description: 'Updated brand: Samsung', timestamp: '2025-10-31T10:15:00', user: 'Jane Smith', userId: 'u2', timeAgo: '15 minutes ago', icon: '🏢', priority: 'medium' },
+  { id: '3', type: 'news', description: 'Published article: New smartphone trends', timestamp: '2025-10-31T09:45:00', user: 'Mike Johnson', userId: 'u3', timeAgo: '45 minutes ago', icon: '📰', priority: 'medium' },
+  { id: '4', type: 'user', description: 'New user registered', timestamp: '2025-10-31T09:30:00', user: 'System', userId: 'sys', timeAgo: '1 hour ago', icon: '👤', priority: 'low' },
+  { id: '5', type: 'system', description: 'Price scraper completed successfully', timestamp: '2025-10-31T09:00:00', user: 'System', userId: 'sys', timeAgo: '1.5 hours ago', icon: '⚙️', priority: 'low' }
+];
+
+const mockSystemStatus = {
+  database: { status: 'online', connectionTime: '2ms', uptime: '99.9%', lastChecked: '2025-10-31T10:30:00', performance: 95 },
+  server: { status: 'online', uptime: '45 days', memory: { used: 12.4, total: 32, percentage: 38.75 }, cpu: 23, loadAverage: [0.5, 0.7, 0.8], performance: 87 },
+  backup: { status: 'completed', lastBackup: '2025-10-31T02:00:00', size: '2.4 GB', nextScheduled: '2025-11-01T02:00:00', performance: 100 },
+  security: { status: 'secure', lastScan: '2025-10-31T08:00:00', threats: 0, performance: 92 }
+};
+
+export default function DashboardPage() {
+  const { isDark } = useTheme();
+  const [stats, setStats] = useState(mockStats);
+  const [activities, setActivities] = useState(mockActivities);
+  const [systemStatus, setSystemStatus] = useState(mockSystemStatus);
+  const [loading, setLoading] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1000);
+  };
+
+  // Progress Bar Component dengan tema dark yang lebih baik
+  const ProgressBar = ({ percentage, color }: { percentage: number; color: string }) => (
+    <div className="w-full bg-gray-200/50 dark:bg-gray-700/50 rounded-full h-2 backdrop-blur-sm">
+      <div
+        className={`h-2 rounded-full transition-all duration-500 ease-out ${color}`}
+        style={{ width: `${percentage}%` }}
+      ></div>
+    </div>
+  );
+
+  // Enhanced StatCard dengan tema dark yang lebih modern
+  const StatCard = ({
+    title,
+    value,
+    change,
+    target,
+    icon: Icon,
+    trend,
+    color
+  }: {
+    title: string;
+    value: number;
+    change: number;
+    target: number;
+    icon: any;
+    trend: 'up' | 'down';
+    color: string;
+  }) => {
+    const progress = (value / target) * 100;
+
+    return (
+      <Card className={`relative overflow-hidden border shadow-lg hover:shadow-xl transition-all duration-300 group backdrop-blur-sm ${
+        isDark
+          ? 'bg-gray-900 border-gray-800 hover:border-gray-700'
+          : 'bg-white border-gray-200 hover:border-gray-300'
+      }`}>
+        <div className={`absolute inset-0 bg-gradient-to-br ${color} opacity-5 group-hover:opacity-10 transition-opacity`}></div>
+        <CardContent className="p-6">
+          <div className="flex items-center justify-between mb-4">
+            <div className={`p-3 rounded-xl bg-gradient-to-br ${color} shadow-lg backdrop-blur-sm`}>
+              <Icon className="h-6 w-6 text-white" />
+            </div>
+            <div className={`flex items-center space-x-1 px-3 py-1 rounded-full text-xs font-semibold backdrop-blur-sm ${
+              trend === 'up'
+                ? isDark
+                  ? 'bg-emerald-500/20 text-emerald-300'
+                  : 'bg-emerald-100 text-emerald-700'
+                : isDark
+                  ? 'bg-red-500/20 text-red-300'
+                  : 'bg-red-100 text-red-700'
+            }`}>
+              {trend === 'up' ? <ArrowUpRight className="h-3 w-3" /> : <ArrowDownRight className="h-3 w-3" />}
+              <span>{Math.abs(change).toFixed(1)}%</span>
+            </div>
+          </div>
+
+          <div className="space-y-3">
+            <p className={`text-sm font-medium ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>{title}</p>
+            <p className={`text-3xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>{value.toLocaleString()}</p>
+
+            <div className="space-y-2">
+              <div className="flex justify-between text-xs">
+                <span className={isDark ? 'text-gray-500' : 'text-gray-500'}>Progress to target</span>
+                <span className={`font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>{progress.toFixed(1)}%</span>
+              </div>
+              <ProgressBar
+                percentage={progress}
+                color={color.replace('from-', 'bg-gradient-to-r ').replace(' to-', ' ')}
+              />
+              <p className={`text-xs ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>
+                Target: {target.toLocaleString()}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  };
+
+  if (loading) {
+    return (
+      <div className={`min-h-screen flex items-center justify-center ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+        <div className="text-center">
+          <div className="w-16 h-16 border-4 border-blue-500 border-t-transparent rounded-full animate-spin mx-auto mb-4"></div>
+          <p className={`font-medium ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>Loading dashboard...</p>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className={`min-h-screen ${isDark ? 'bg-gray-900' : 'bg-white'} p-6`}>
+      <div className="space-y-6 max-w-8xl mx-auto">
+        {/* Header Actions */}
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className={`p-3 rounded-2xl backdrop-blur-sm shadow-lg border ${
+              isDark
+                ? 'bg-gray-900 border-gray-800'
+                : 'bg-white border-gray-200'
+            }`}>
+              <Calendar className="h-6 w-6 text-blue-600 dark:text-blue-400" />
+            </div>
+            <div>
+              <h3 className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                October 2024
+              </h3>
+              <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                Current reporting period
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center space-x-3">
+            <Button
+              variant="outline"
+              className={`space-x-2 backdrop-blur-sm ${
+                isDark
+                  ? 'border-gray-700 bg-gray-800 hover:bg-gray-700'
+                  : 'border-gray-300 bg-white hover:bg-gray-100'
+              }`}
+            >
+              <Download className="h-4 w-4" />
+              <span>Export Report</span>
+            </Button>
+            <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white space-x-2 shadow-lg backdrop-blur-sm">
+              <Plus className="h-4 w-4" />
+              <span>Add New Device</span>
+            </Button>
+          </div>
+        </div>
+
+        {/* Quick Stats Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <StatCard
+            title="Total Devices"
+            value={stats.totalDevices.current}
+            change={stats.totalDevices.change}
+            target={stats.totalDevices.target}
+            icon={Smartphone}
+            trend={stats.totalDevices.change >= 0 ? 'up' : 'down'}
+            color="from-blue-500 to-blue-600"
+          />
+          <StatCard
+            title="Total Brands"
+            value={stats.totalBrands.current}
+            change={stats.totalBrands.change}
+            target={stats.totalBrands.target}
+            icon={Building2}
+            trend={stats.totalBrands.change >= 0 ? 'up' : 'down'}
+            color="from-purple-500 to-purple-600"
+          />
+          <StatCard
+            title="News Articles"
+            value={stats.totalNewsArticles.current}
+            change={stats.totalNewsArticles.change}
+            target={stats.totalNewsArticles.target}
+            icon={Newspaper}
+            trend={stats.totalNewsArticles.change >= 0 ? 'up' : 'down'}
+            color="from-orange-500 to-orange-600"
+          />
+          <StatCard
+            title="Total Users"
+            value={stats.totalUsers.current}
+            change={stats.totalUsers.change}
+            target={stats.totalUsers.target}
+            icon={Users}
+            trend={stats.totalUsers.change >= 0 ? 'up' : 'down'}
+            color="from-green-500 to-green-600"
+          />
+        </div>
+
+        {/* Analytics & Quick Actions */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Analytics Card */}
+          <Card className={`lg:col-span-2 shadow-lg overflow-hidden backdrop-blur-sm ${
+            isDark
+              ? 'bg-gray-900 border-gray-800'
+              : 'bg-white border-gray-200'
+          }`}>
+            <CardHeader className="bg-gradient-to-r from-blue-500 to-indigo-600 text-white">
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="text-xl mb-1">Website Analytics</CardTitle>
+                  <p className="text-blue-100/80 text-sm">Real-time traffic monitoring</p>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-white/90 hover:bg-white/20 backdrop-blur-sm"
+                  >
+                    <Calendar className="h-4 w-4 mr-2" />
+                    This Week
+                  </Button>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="grid grid-cols-3 gap-4 mb-6">
+                <div className={`text-center p-4 rounded-xl backdrop-blur-sm border ${
+                  isDark
+                    ? 'bg-blue-500/10 border-blue-500/20'
+                    : 'bg-blue-50/50 border-blue-100/50'
+                }`}>
+                  <Eye className={`h-5 w-5 mx-auto mb-2 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                  <div className={`text-2xl font-bold ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                    {stats.pageViews.today.toLocaleString()}
+                  </div>
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400/80' : 'text-gray-600'}`}>
+                    Today
+                  </div>
+                </div>
+                <div className={`text-center p-4 rounded-xl backdrop-blur-sm border ${
+                  isDark
+                    ? 'bg-green-500/10 border-green-500/20'
+                    : 'bg-green-50/50 border-green-100/50'
+                }`}>
+                  <TrendingUp className={`h-5 w-5 mx-auto mb-2 ${isDark ? 'text-green-400' : 'text-green-600'}`} />
+                  <div className={`text-2xl font-bold ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                    {stats.pageViews.week.toLocaleString()}
+                  </div>
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400/80' : 'text-gray-600'}`}>
+                    This Week
+                  </div>
+                </div>
+                <div className={`text-center p-4 rounded-xl backdrop-blur-sm border ${
+                  isDark
+                    ? 'bg-purple-500/10 border-purple-500/20'
+                    : 'bg-purple-50/50 border-purple-100/50'
+                }`}>
+                  <BarChart3 className={`h-5 w-5 mx-auto mb-2 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
+                  <div className={`text-2xl font-bold ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
+                    {stats.pageViews.month.toLocaleString()}
+                  </div>
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400/80' : 'text-gray-600'}`}>
+                    This Month
+                  </div>
+                </div>
+              </div>
+
+              {/* Chart Visualization */}
+              <div className={`h-48 rounded-xl flex items-center justify-center border-2 border-dashed backdrop-blur-sm ${
+                isDark
+                  ? 'bg-blue-500/5 border-blue-500/20'
+                  : 'bg-gradient-to-br from-blue-50/50 to-indigo-50/50 border-blue-200/50'
+              }`}>
+                <div className="text-center">
+                  <LineChart className={`h-12 w-12 mx-auto mb-3 ${isDark ? 'text-blue-500/70' : 'text-blue-400'}`} />
+                  <p className={`text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                    Traffic Analytics Chart
+                  </p>
+                  <p className={`text-xs mt-1 ${isDark ? 'text-gray-400/80' : 'text-gray-500'}`}>
+                    Interactive visualization of user traffic
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Quick Actions Card */}
+          <Card className={`shadow-lg backdrop-blur-sm ${
+            isDark
+              ? 'bg-gray-900 border-gray-800'
+              : 'bg-white border-gray-200'
+          }`}>
+            <CardHeader>
+              <CardTitle className={`text-lg flex items-center ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                <Zap className="h-5 w-5 mr-2 text-yellow-500" />
+                Quick Actions
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <Button className="w-full justify-start bg-gradient-to-r from-blue-500 to-blue-600 hover:from-blue-600 hover:to-blue-700 text-white shadow-md backdrop-blur-sm">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Device
+              </Button>
+              <Button className="w-full justify-start bg-gradient-to-r from-purple-500 to-purple-600 hover:from-purple-600 hover:to-purple-700 text-white shadow-md backdrop-blur-sm">
+                <Plus className="h-4 w-4 mr-2" />
+                Add Brand
+              </Button>
+              <Button className="w-full justify-start bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white shadow-md backdrop-blur-sm">
+                <Edit className="h-4 w-4 mr-2" />
+                Write Article
+              </Button>
+              <Button className="w-full justify-start bg-gradient-to-r from-green-500 to-green-600 hover:from-green-600 hover:to-green-700 text-white shadow-md backdrop-blur-sm">
+                <Play className="h-4 w-4 mr-2" />
+                Run Scraper
+              </Button>
+
+              {/* System Status Summary */}
+              <div className={`mt-6 p-4 rounded-xl backdrop-blur-sm border ${
+                isDark
+                  ? 'bg-gray-800/50 border-gray-700/50'
+                  : 'bg-gray-50/50 border-gray-200/50'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <span className={`text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+                    System Status
+                  </span>
+                  <Badge className="bg-green-500/90 text-white border-0 shadow-sm backdrop-blur-sm">
+                    All Systems Online
+                  </Badge>
+                </div>
+                <div className="space-y-2 text-xs">
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Uptime:</span>
+                    <span className={`font-medium ${isDark ? 'text-green-400' : 'text-green-600'}`}>99.9%</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Response Time:</span>
+                    <span className={`font-medium ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>42ms</span>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* Trending Devices & Recent Activities */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Trending Devices */}
+          <Card className={`shadow-lg backdrop-blur-sm ${
+            isDark
+              ? 'bg-gray-900 border-gray-800'
+              : 'bg-white border-gray-200'
+          }`}>
+            <CardHeader className={`border-b ${
+              isDark
+                ? 'border-gray-800 bg-gray-800/50'
+                : 'border-gray-200 bg-gray-50/50'
+            }`}>
+              <CardTitle className={`text-lg flex items-center justify-between ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                <span className="flex items-center">
+                  <TrendingUp className="h-5 w-5 mr-2 text-green-500" />
+                  Trending Devices
+                </span>
+                <Badge className={`border-0 backdrop-blur-sm ${
+                  isDark
+                    ? 'bg-green-500/20 text-green-300'
+                    : 'bg-green-100 text-green-700'
+                }`}>
+                  This Week
+                </Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="space-y-4">
+                {stats.popularDevices.map((device, index) => (
+                  <div
+                    key={device.id}
+                    className={`flex items-center justify-between p-3 rounded-xl transition-colors group backdrop-blur-sm border border-transparent ${
+                      isDark
+                        ? 'hover:bg-gray-800/50 hover:border-gray-700/50'
+                        : 'hover:bg-gray-50/50 hover:border-gray-200/50'
+                    }`}
+                  >
+                    <div className="flex items-center space-x-3 flex-1">
+                      <div className={`w-10 h-10 rounded-xl flex items-center justify-center font-bold text-white shadow-md backdrop-blur-sm ${
+                        index === 0 ? 'bg-gradient-to-br from-yellow-400 to-yellow-500' :
+                        index === 1 ? 'bg-gradient-to-br from-gray-400 to-gray-500' :
+                        index === 2 ? 'bg-gradient-to-br from-orange-400 to-orange-500' :
+                        'bg-gradient-to-br from-blue-400 to-blue-500'
+                      }`}>
+                        {index + 1}
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <div className={`font-semibold transition-colors truncate ${
+                          isDark
+                            ? 'group-hover:text-blue-400 text-white'
+                            : 'group-hover:text-blue-600 text-gray-900'
+                        }`}>
+                          {device.name}
+                        </div>
+                        <div className={`text-sm flex items-center space-x-2 ${
+                          isDark ? 'text-gray-400/80' : 'text-gray-500'
+                        }`}>
+                          <Eye className="h-3 w-3" />
+                          <span>{device.views.toLocaleString()} views</span>
+                          <span>•</span>
+                          <span>{device.category}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div className={`flex items-center space-x-2 ${
+                      device.trend === 'up'
+                        ? isDark ? 'text-green-400' : 'text-green-600'
+                        : isDark ? 'text-red-400' : 'text-red-600'
+                    }`}>
+                      <span className="text-xs font-semibold">
+                        {device.trend === 'up' ? '+' : ''}{device.change}%
+                      </span>
+                      <div className={`p-2 rounded-lg backdrop-blur-sm ${
+                        device.trend === 'up'
+                          ? isDark ? 'bg-green-500/20' : 'bg-green-100/80'
+                          : isDark ? 'bg-red-500/20' : 'bg-red-100/80'
+                      }`}>
+                        {device.trend === 'up' ? (
+                          <TrendingUp className="h-4 w-4" />
+                        ) : (
+                          <TrendingDown className="h-4 w-4" />
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Recent Activities */}
+          <Card className={`shadow-lg backdrop-blur-sm ${
+            isDark
+              ? 'bg-gray-900 border-gray-800'
+              : 'bg-white border-gray-200'
+          }`}>
+            <CardHeader className={`border-b ${
+              isDark
+                ? 'border-gray-800 bg-gray-800/50'
+                : 'border-gray-200 bg-gray-50/50'
+            }`}>
+              <CardTitle className={`text-lg flex items-center ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                <Activity className="h-5 w-5 mr-2 text-blue-500" />
+                Recent Activities
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-6">
+              <div className="space-y-4">
+                {activities.map((activity) => (
+                  <div
+                    key={activity.id}
+                    className={`flex items-start space-x-3 p-3 rounded-xl transition-colors backdrop-blur-sm border border-transparent ${
+                      isDark
+                        ? 'hover:bg-gray-800/50 hover:border-gray-700/50'
+                        : 'hover:bg-gray-50/50 hover:border-gray-200/50'
+                    }`}
+                  >
+                    <div className="text-2xl">{activity.icon}</div>
+                    <div className="flex-1 min-w-0">
+                      <p className={`text-sm font-medium mb-1 ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                        {activity.description}
+                      </p>
+                      <div className="flex items-center space-x-2 text-xs">
+                        <span className={`font-medium ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                          {activity.user}
+                        </span>
+                        <span className={isDark ? 'text-gray-500' : 'text-gray-400'}>•</span>
+                        <span className={isDark ? 'text-gray-400/80' : 'text-gray-500'}>
+                          {activity.timeAgo}
+                        </span>
+                        {activity.priority === 'high' && (
+                          <Badge className={`text-xs border-0 backdrop-blur-sm ${
+                            isDark
+                              ? 'bg-red-500/20 text-red-300'
+                              : 'bg-red-100/80 text-red-700'
+                          }`}>
+                            High
+                          </Badge>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        {/* System Status Dashboard */}
+        <Card className={`shadow-lg overflow-hidden backdrop-blur-sm ${
+          isDark
+            ? 'bg-gray-900 border-gray-800'
+            : 'bg-white border-gray-200'
+        }`}>
+          <CardHeader className="bg-gradient-to-r from-slate-700 to-slate-800 text-white">
+            <CardTitle className="text-lg flex items-center">
+              <Server className="h-5 w-5 mr-2" />
+              System Health & Status
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="p-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+              {/* Database Status */}
+              <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+                isDark
+                  ? 'bg-green-500/10 border-green-500/20'
+                  : 'bg-gradient-to-br from-green-50/50 to-emerald-50/50 border-green-200/50'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <Database className={`h-5 w-5 ${isDark ? 'text-green-400' : 'text-green-600'}`} />
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Database
+                    </span>
+                  </div>
+                  <Badge className="bg-green-500/90 text-white border-0 shadow-sm backdrop-blur-sm">
+                    Online
+                  </Badge>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Connection:</span>
+                    <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      {systemStatus.database.connectionTime}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Uptime:</span>
+                    <span className={`font-medium ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                      {systemStatus.database.uptime}
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Performance</span>
+                      <span className={`font-medium ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                        {systemStatus.database.performance}%
+                      </span>
+                    </div>
+                    <ProgressBar
+                      percentage={systemStatus.database.performance}
+                      color="bg-gradient-to-r from-green-400 to-green-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Server Status */}
+              <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+                isDark
+                  ? 'bg-blue-500/10 border-blue-500/20'
+                  : 'bg-gradient-to-br from-blue-50/50 to-indigo-50/50 border-blue-200/50'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <Server className={`h-5 w-5 ${isDark ? 'text-blue-400' : 'text-blue-600'}`} />
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Server
+                    </span>
+                  </div>
+                  <Badge className="bg-blue-500/90 text-white border-0 shadow-sm backdrop-blur-sm">
+                    Online
+                  </Badge>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>CPU:</span>
+                    <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      {systemStatus.server.cpu}%
+                    </span>
+                </div>
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Memory:</span>
+                    <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      {systemStatus.server.memory.percentage.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Performance</span>
+                      <span className={`font-medium ${isDark ? 'text-blue-400' : 'text-blue-600'}`}>
+                        {systemStatus.server.performance}%
+                      </span>
+                    </div>
+                    <ProgressBar
+                      percentage={systemStatus.server.performance}
+                      color="bg-gradient-to-r from-blue-400 to-blue-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Backup Status */}
+              <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+                isDark
+                  ? 'bg-purple-500/10 border-purple-500/20'
+                  : 'bg-gradient-to-br from-purple-50/50 to-violet-50/50 border-purple-200/50'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <Shield className={`h-5 w-5 ${isDark ? 'text-purple-400' : 'text-purple-600'}`} />
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Backup
+                    </span>
+                  </div>
+                  <Badge className="bg-purple-500/90 text-white border-0 shadow-sm backdrop-blur-sm">
+                    Active
+                  </Badge>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Size:</span>
+                    <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      {systemStatus.backup.size}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Status:</span>
+                    <span className={`font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
+                      Complete
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Reliability</span>
+                      <span className={`font-medium ${isDark ? 'text-purple-400' : 'text-purple-600'}`}>
+                        {systemStatus.backup.performance}%
+                      </span>
+                    </div>
+                    <ProgressBar
+                      percentage={systemStatus.backup.performance}
+                      color="bg-gradient-to-r from-purple-400 to-purple-500"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Security Status */}
+              <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+                isDark
+                  ? 'bg-orange-500/10 border-orange-500/20'
+                  : 'bg-gradient-to-br from-orange-50/50 to-amber-50/50 border-orange-200/50'
+              }`}>
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <Shield className={`h-5 w-5 ${isDark ? 'text-orange-400' : 'text-orange-600'}`} />
+                    <span className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Security
+                    </span>
+                  </div>
+                  <Badge className="bg-orange-500/90 text-white border-0 shadow-sm backdrop-blur-sm">
+                    Secure
+                  </Badge>
+                </div>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Last Scan:</span>
+                    <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Today
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Threats:</span>
+                    <span className={`font-medium ${isDark ? 'text-green-400' : 'text-green-600'}`}>
+                      {systemStatus.security.threats} detected
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <div className="flex justify-between text-xs">
+                      <span className={isDark ? 'text-gray-400/80' : 'text-gray-600'}>Security Score</span>
+                      <span className={`font-medium ${isDark ? 'text-orange-400' : 'text-orange-600'}`}>
+                        {systemStatus.security.performance}%
+                      </span>
+                    </div>
+                    <ProgressBar
+                      percentage={systemStatus.security.performance}
+                      color="bg-gradient-to-r from-orange-400 to-orange-500"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
