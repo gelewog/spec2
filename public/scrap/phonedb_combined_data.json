@@ -1,13 +1,13 @@
 {
-  "device_name": "i-mobile IQ X zeen Dual SIM Detailed Tech Specs",
+  "device_name": "Casio Cassiopeia E-125 Detailed Tech Specs",
   "main_image": {
-    "src": "img/i_mobile_iq_x_zeen.jpg",
-    "alt": "i-mobile IQ X zeen Dual SIM Detailed Tech Specs"
+    "src": "img/e125.jpg",
+    "alt": "Casio Cassiopeia E-125 Detailed Tech Specs"
   },
   "features": [
     {
-      "src": "icons/32x32/android.gif",
-      "alt": "Platform: android",
+      "src": "icons/32x32/windows.gif",
+      "alt": "Platform: windows",
       "title": "Platform"
     },
     {
@@ -16,84 +16,19 @@
       "title": "Audio Output"
     },
     {
-      "src": "icons/32x32/gsm.gif",
-      "alt": "Supported Cellular Bands: gsm",
-      "title": "Supported Cellular Bands"
-    },
-    {
-      "src": "icons/32x32/gprs.gif",
-      "alt": "Supported Cellular Data Links: gprs",
-      "title": "Supported Cellular Data Links"
-    },
-    {
-      "src": "icons/32x32/edge.gif",
-      "alt": "Supported Cellular Data Links: edge",
-      "title": "Supported Cellular Data Links"
-    },
-    {
-      "src": "icons/32x32/umts.gif",
-      "alt": "Supported Cellular Data Links: umts",
-      "title": "Supported Cellular Data Links"
-    },
-    {
-      "src": "icons/32x32/hspa.gif",
-      "alt": "Supported Cellular Data Links: hspa",
-      "title": "Supported Cellular Data Links"
-    },
-    {
-      "src": "icons/32x32/hspa_plus.gif",
-      "alt": "Supported Cellular Data Links: hspa_plus",
-      "title": "Supported Cellular Data Links"
-    },
-    {
-      "src": "icons/32x32/phone.gif",
-      "alt": "Complementary Phone Services: phone",
-      "title": "Complementary Phone Services"
-    },
-    {
-      "src": "icons/32x32/vibration.gif",
-      "alt": "Complementary Phone Services: vibration",
-      "title": "Complementary Phone Services"
-    },
-    {
-      "src": "icons/32x32/speakerphone.gif",
-      "alt": "Complementary Phone Services: speakerphone",
-      "title": "Complementary Phone Services"
-    },
-    {
-      "src": "icons/32x32/dual_sim.gif",
-      "alt": "Dual Cellular Network Operation",
-      "title": "Dual Cellular Network Operation"
-    },
-    {
       "src": "icons/32x32/memory_card.gif",
       "alt": "Expansion Interfaces",
       "title": "Expansion Interfaces"
     },
     {
-      "src": "icons/32x32/bluetooth.gif",
-      "alt": "Bluetooth",
-      "title": "Bluetooth"
-    },
-    {
-      "src": "icons/32x32/wlan.gif",
-      "alt": "Wireless LAN",
-      "title": "Wireless LAN"
-    },
-    {
-      "src": "icons/32x32/fm.gif",
-      "alt": "FM Radio Receiver",
-      "title": "FM Radio Receiver"
-    },
-    {
-      "src": "icons/32x32/gps.gif",
-      "alt": "Supported GPS protocol(s)",
-      "title": "Supported GPS protocol(s)"
+      "src": "icons/32x32/infrared.gif",
+      "alt": "IR",
+      "title": "IR"
     },
     {
       "src": "icons/32x32/cam.gif",
-      "alt": "Number of effective pixels: 12.0 MP camera",
-      "title": "12.0 MP camera"
+      "alt": "Number of effective pixels: 0.0 MP camera",
+      "title": "0.0 MP camera"
     },
     {
       "src": "icons/32x32/cam_dual.gif",
@@ -102,18 +37,8 @@
     },
     {
       "src": "icons/32x32/cam2.gif",
-      "alt": "Secondary Camera Number of pixels: 8.0 MP sec. cam",
-      "title": "8.0 MP sec. cam"
-    },
-    {
-      "src": "icons/32x32/compass.gif",
-      "alt": "Built-in compass",
-      "title": "Built-in compass"
-    },
-    {
-      "src": "icons/32x32/acc.gif",
-      "alt": "Built-in accelerometer",
-      "title": "Built-in accelerometer"
+      "alt": "Secondary Camera Number of pixels: 0.0 MP sec. cam",
+      "title": "0.0 MP sec. cam"
     }
   ],
   "sections": [
@@ -122,19 +47,31 @@
       "items": [
         {
           "key": "Brand",
-          "value": "i-mobile"
+          "value": "Casio"
         },
         {
           "key": "Model",
-          "value": "IQ X zeen Dual SIM"
+          "value": "Cassiopeia E-125"
         },
         {
           "key": "Released",
-          "value": "2015 Feb 28"
+          "value": "2000 May"
+        },
+        {
+          "key": "Hardware Designer",
+          "value": "Casio Computer"
+        },
+        {
+          "key": "Manufacturer",
+          "value": "Casio Computer"
+        },
+        {
+          "key": "General Extras",
+          "value": "Passive stylus"
         },
         {
           "key": "Device Category",
-          "value": "Smartphone"
+          "value": "Personal Digital Assistant (PDA)"
         }
       ]
     },
@@ -143,23 +80,23 @@
       "items": [
         {
           "key": "Width",
-          "value": "70 mm"
+          "value": "83.6 mm"
         },
         {
           "key": "Height",
-          "value": "145 mm"
+          "value": "131.2 mm"
         },
         {
           "key": "Depth",
-          "value": "7.9 mm"
+          "value": "20 mm"
         },
         {
           "key": "Bounding Volume",
-          "value": "80.2 ccm"
+          "value": "219.4 ccm"
         },
         {
           "key": "Mass",
-          "value": "140 g"
+          "value": "250 g"
         }
       ]
     },
@@ -168,11 +105,15 @@
       "items": [
         {
           "key": "Platform",
-          "value": "Google Android"
+          "value": "Windows (mobile-class)"
         },
         {
           "key": "Operating System",
-          "value": "Google Android 4.4.4 (KitKat)"
+          "value": "Microsoft Pocket PC 2000 (Rapier)"
+        },
+        {
+          "key": "Operating System Kernel Version",
+          "value": "3.00"
         }
       ]
     },
@@ -181,11 +122,11 @@
       "items": [
         {
           "key": "CPU Clock",
-          "value": "1300 MHz"
+          "value": "150 MHz"
         },
         {
           "key": "CPU",
-          "value": "MediaTek MT6582, 2013, 32 bit, quad-core, 32 Kbyte I-Cache, 32 Kbyte D-Cache, 512 Kbyte L2, 28 nm, ARM Mali-400 GPU"
+          "value": "NEC VR4122, 1999, 64 bit, single-core, 32 Kbyte I-Cache, 16 Kbyte D-Cache"
         }
       ]
     },
@@ -194,11 +135,11 @@
       "items": [
         {
           "key": "RAM Type",
-          "value": "mobile (LP) DDR2 SDRAM"
+          "value": "SDRAM"
         },
         {
           "key": "RAM Capacity",
-          "value": "1024 MiB RAM"
+          "value": "32 MiB RAM"
         }
       ]
     },
@@ -207,7 +148,7 @@
       "items": [
         {
           "key": "Non-volatile Memory Type",
-          "value": "Flash EEPROM"
+          "value": "EPROM"
         },
         {
           "key": "Non-volatile Memory Interface",
@@ -215,7 +156,7 @@
         },
         {
           "key": "Non-volatile Memory Capacity",
-          "value": "15259 MiB non-volatile"
+          "value": "16 MiB non-volatile"
         }
       ]
     },
@@ -224,63 +165,63 @@
       "items": [
         {
           "key": "Display Diagonal",
-          "value": "127 mm"
+          "value": "96 mm"
         },
         {
           "key": "Resolution",
-          "value": "720x1280"
+          "value": "240x320"
         },
         {
           "key": "Display Width",
-          "value": "62.26 mm"
+          "value": "57.6 mm"
         },
         {
           "key": "Display Height",
-          "value": "110.69 mm"
+          "value": "76.8 mm"
         },
         {
           "key": "Horizontal Full Bezel Width",
-          "value": "7.74 mm"
+          "value": "26 mm"
         },
         {
           "key": "Display Area",
-          "value": "6891.9 square millimeter"
+          "value": "4423.7 square millimeter"
         },
         {
           "key": "Display Area Utilization",
-          "value": "67.9%"
+          "value": "40.3%"
         },
         {
           "key": "Pixel Size",
-          "value": "0.08648 mm/pixel"
+          "value": "0.24 mm/pixel"
         },
         {
           "key": "Pixel Density",
-          "value": "294 PPI"
+          "value": "106 PPI"
         },
         {
           "key": "Display Type",
-          "value": "Color AM-OLED display"
-        },
-        {
-          "key": "Display Subtype",
-          "value": "Super AM-OLED"
+          "value": "Color TN-TFT LCD display"
         },
         {
           "key": "Display Color Depth",
-          "value": "24 bit/pixel"
+          "value": "16 bit/pixel"
         },
         {
           "key": "Number of Display Scales",
-          "value": "16.8M"
+          "value": "65536"
         },
         {
           "key": "Display Illumination",
-          "value": "Self-illuminating"
+          "value": "Yes"
+        },
+        {
+          "key": "Display Light Reflection Mode",
+          "value": "transflective"
         },
         {
           "key": "Display Subpixel Scheme",
-          "value": "RGBG PenTile Matrix (2 subpixels)"
+          "value": "RGB Matrix (3 subpixels)"
         },
         {
           "key": "Scratch Resistant Screen",
@@ -293,7 +234,7 @@
       "items": [
         {
           "key": "Graphical Controller",
-          "value": "ARM Mali-400MP2"
+          "value": "N/A"
         }
       ]
     },
@@ -319,6 +260,14 @@
       "name": "Sound Recording:",
       "items": [
         {
+          "key": "A/D Converter Nominal Resolution",
+          "value": "16 bit quantization"
+        },
+        {
+          "key": "A/D Sampling Frequency",
+          "value": "11025 Hz"
+        },
+        {
           "key": "Microphone(s)",
           "value": "mono"
         }
@@ -327,6 +276,10 @@
     {
       "name": "Sound Playing:",
       "items": [
+        {
+          "key": "D/A Converter Nominal Resolution",
+          "value": "16 bit quantization"
+        },
         {
           "key": "Loudspeaker(s)",
           "value": "mono"
@@ -342,31 +295,7 @@
       "items": [
         {
           "key": "Supported Cellular Bands",
-          "value": "GSM 900MHz (B8)\n, GSM 1800MHz (B3)\n, UMTS 2100MHz (Band I, IMT)\n, UMTS 850MHz (Band V, CLR) bands"
-        },
-        {
-          "key": "Supported Cellular Data Links",
-          "value": "GPRS (Class unspecified)\n, EDGE (Class unspecified)\n, UMTS 384 kbps (W-CDMA)\n, HSUPA (Cat. unspecified)\n, HSUPA 5.76 Mbps (Cat. 6)\n, HSDPA (Cat. unspecified)\n, HSPA+ 21.1 Mbps (Cat. 18) data links"
-        },
-        {
-          "key": "SIM Card Slot",
-          "value": "Yes"
-        },
-        {
-          "key": "Cellular Antenna",
-          "value": "Internal antenna"
-        },
-        {
-          "key": "Call Alert Sound",
-          "value": "64-chord melody"
-        },
-        {
-          "key": "Complementary Phone Services",
-          "value": "Voice transmission\n, Voice speaker\n, Vibrating Alert\n, Speakerphone"
-        },
-        {
-          "key": "Cellular Controller",
-          "value": "MediaTek MT6582"
+          "value": "No"
         }
       ]
     },
@@ -374,24 +303,8 @@
       "name": "Secondary Cellular Phone:",
       "items": [
         {
-          "key": "Dual Cellular Network Operation",
-          "value": "Dual standby"
-        },
-        {
           "key": "Sec. Supported Cellular Networks",
-          "value": "GSM 900MHz (B8)\n, GSM 1800MHz (B3)"
-        },
-        {
-          "key": "Sec. Supported Cellular Data Links",
-          "value": "GPRS (Class unspecified)\n, EDGE (Class unspecified)"
-        },
-        {
-          "key": "Sec. SIM Card Slot",
-          "value": "Yes"
-        },
-        {
-          "key": "Sec. Phone Controller IC",
-          "value": "MediaTek MT6582"
+          "value": "No"
         }
       ]
     },
@@ -400,11 +313,19 @@
       "items": [
         {
           "key": "Touchscreen Type",
-          "value": "Capacitive multi-touch sensing screen"
+          "value": "Resistive touch sensing screen"
         },
         {
           "key": "Touchscreen Simultaneous Touch Points",
-          "value": "Yes"
+          "value": "Single-touch"
+        },
+        {
+          "key": "Directional Pad",
+          "value": "Four-way (without action button)-way"
+        },
+        {
+          "key": "Scroll Wheel",
+          "value": "Pressable non-rotary scroll wheel"
         }
       ]
     },
@@ -413,35 +334,39 @@
       "items": [
         {
           "key": "Expansion Interfaces",
-          "value": "TransFlash\n, microSD\n, microSDHC"
+          "value": "CF I.\n, CF II."
         },
         {
           "key": "USB",
-          "value": "USB 2.0"
-        },
-        {
-          "key": "USB Services",
-          "value": "USB charging"
+          "value": "USB 1.1"
         },
         {
           "key": "USB Connector",
-          "value": "USB Series Micro-B (Micro-USB)"
+          "value": "Proprietary"
         },
         {
           "key": "Bluetooth",
-          "value": "Bluetooth 4.0"
-        },
-        {
-          "key": "Bluetooth profiles",
-          "value": "A2DP\n, AVRCP"
+          "value": "No"
         },
         {
           "key": "Wireless LAN",
-          "value": "IEEE 802.11b\n, IEEE 802.11g\n, IEEE 802.11n"
+          "value": "No"
         },
         {
-          "key": "Wireless Services",
-          "value": "Wi-Fi Direct\n, Wi-Fi Tethering"
+          "key": "IR",
+          "value": "IrDA 1.2"
+        },
+        {
+          "key": "Serial",
+          "value": "Recommended Standard 232"
+        },
+        {
+          "key": "Serial Connector",
+          "value": "Proprietary"
+        },
+        {
+          "key": "Serial Data Rate",
+          "value": "115200 bps"
         }
       ]
     },
@@ -450,7 +375,7 @@
       "items": [
         {
           "key": "FM Radio Receiver",
-          "value": "FM radio (88-108 MHz)"
+          "value": "No"
         }
       ]
     },
@@ -459,19 +384,7 @@
       "items": [
         {
           "key": "Supported GPS protocol(s)",
-          "value": "GPS (NMEA 0183)"
-        },
-        {
-          "key": "Satellite Antenna",
-          "value": "Internal antenna"
-        },
-        {
-          "key": "Complementary Satellite Services",
-          "value": "Assisted GPS\n, Geotagging\n, QuickGPS"
-        },
-        {
-          "key": "Navigation Controller",
-          "value": "MediaTek MT6582"
+          "value": "No"
         }
       ]
     },
@@ -479,48 +392,16 @@
       "name": "Primary Camera System",
       "items": [
         {
-          "key": "Camera Placement",
-          "value": "Rear"
-        },
-        {
           "key": "Camera Image Sensor",
-          "value": "BSI CMOS"
-        },
-        {
-          "key": "Camera Resolution",
-          "value": "4000x3000 pixel"
-        },
-        {
-          "key": "Number of effective pixels",
-          "value": "12.0 MP camera"
-        },
-        {
-          "key": "Zoom",
-          "value": "1.0 x optical zoom"
+          "value": "No"
         },
         {
           "key": "Focus",
-          "value": "Contrast Detection Autofocus (CD AF)"
-        },
-        {
-          "key": "Recordable Image Formats",
-          "value": "JPG"
-        },
-        {
-          "key": "Video Recording",
-          "value": "1920x1080 pixel"
-        },
-        {
-          "key": "Recordable Video Formats",
-          "value": "3GP\n, AVI\n, MPEG4"
+          "value": "No"
         },
         {
           "key": "Flash",
-          "value": "single LED"
-        },
-        {
-          "key": "Camera Extra Functions",
-          "value": "Macro mode"
+          "value": "No"
         }
       ]
     },
@@ -568,32 +449,8 @@
       "name": "Secondary Camera System",
       "items": [
         {
-          "key": "Secondary Camera Placement",
-          "value": "Front"
-        },
-        {
           "key": "Secondary Camera Sensor",
-          "value": "CMOS"
-        },
-        {
-          "key": "Secondary Camera Resolution",
-          "value": "3264x2448 pixel"
-        },
-        {
-          "key": "Secondary Camera Number of pixels",
-          "value": "8.0 MP sec. cam"
-        },
-        {
-          "key": "Secondary Recordable Image Formats",
-          "value": "JPG"
-        },
-        {
-          "key": "Secondary Video Recording",
-          "value": "1280x720 pixel"
-        },
-        {
-          "key": "Secondary Recordable Video Formats",
-          "value": "3GP"
+          "value": "No"
         }
       ]
     },
@@ -619,16 +476,8 @@
       "name": "Built-in Sensors:",
       "items": [
         {
-          "key": "Built-in compass",
-          "value": "Yes"
-        },
-        {
           "key": "Built-in accelerometer",
-          "value": "Yes"
-        },
-        {
-          "key": "Additional sensors",
-          "value": "Light intensity sensor\n, Proximity sensor"
+          "value": "No"
         }
       ]
     },
@@ -650,15 +499,24 @@
       "items": [
         {
           "key": "Battery",
-          "value": "Lithium-ion polymer (LiPo)"
+          "value": "Lithium-ion"
         },
         {
-          "key": "Nominal Cell Capacity (1st cell)",
-          "value": "3000 mAh cell"
+          "key": "Estimated Battery Life",
+          "value": "8.0 hours"
+        }
+      ]
+    },
+    {
+      "name": "Geographical Attributes:",
+      "items": [
+        {
+          "key": "Market Countries",
+          "value": "Germany"
         },
         {
-          "key": "Nominal Battery Capacity",
-          "value": "3000 mAh battery"
+          "key": "Market Regions",
+          "value": "Western Europe"
         }
       ]
     },
@@ -666,53 +524,57 @@
       "name": "Datasheet Attributes:",
       "items": [
         {
+          "key": "Related Page",
+          "value": "URL"
+        },
+        {
           "key": "Data Integrity",
-          "value": "Preliminary"
+          "value": "Final"
         },
         {
           "key": "Added",
-          "value": "2015-03-01 20:01"
+          "value": "2004-12-05 15:09"
         }
       ]
     }
   ],
   "gallery": {
-    "metadata": "10.5 MP, 2742 x 3840 px, 614.2K byte, 2025-05-23 18:23",
+    "metadata": "1.6 MP, 1075 x 1458 px, 940.9K byte, 2011-02-27 11:11",
     "images": [
       {
-        "src": "img/gallery/apple_iphone_16e_color_lineup_back_250219.jpg",
-        "alt": "apple iphone 16e color lineup back 250219",
-        "href": "index.php?m=gallery&id=7752&c=apple_iphone_16e_color_lineup_back_250219",
-        "title": "APPLE IPHONE 16E COLOR LINEUP BACK 250219",
-        "big_src": "img/gallery/big/apple_iphone_16e_color_lineup_back_250219.jpg"
+        "src": "img/gallery/archos_gen10_80_xs_face.jpg",
+        "alt": "archos gen10 80 xs face",
+        "href": "index.php?m=gallery&id=4189&c=archos_gen10_80_xs_face",
+        "title": "ARCHOS GEN10 80 XS FACE",
+        "big_src": "img/gallery/big/archos_gen10_80_xs_face.jpg"
       },
       {
-        "src": "img/gallery/apple_iphone_16e_crash_detection_250219.jpg",
-        "alt": "apple iphone 16e crash detection 250219",
-        "href": "index.php?m=gallery&id=7740&c=apple_iphone_16e_crash_detection_250219",
-        "title": "APPLE IPHONE 16E CRASH DETECTION 250219",
-        "big_src": "img/gallery/big/apple_iphone_16e_crash_detection_250219.jpg"
+        "src": "img/gallery/archos_gen10_80_xs_keyboard.jpg",
+        "alt": "archos gen10 80 xs keyboard",
+        "href": "index.php?m=gallery&id=4190&c=archos_gen10_80_xs_keyboard",
+        "title": "ARCHOS GEN10 80 XS KEYBOARD",
+        "big_src": "img/gallery/big/archos_gen10_80_xs_keyboard.jpg"
       },
       {
-        "src": "img/gallery/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg",
-        "alt": "apple iphone 16e emergency sos via satellite 250219",
-        "href": "img/gallery/big/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg",
-        "title": "APPLE IPHONE 16E EMERGENCY SOS VIA SATELLITE 250219",
-        "big_src": "img/gallery/big/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg"
+        "src": "img/gallery/asus_a600_front_angle.jpg",
+        "alt": "asus a600 front angle",
+        "href": "img/gallery/big/asus_a600_front_angle.jpg",
+        "title": "ASUS A600 FRONT ANGLE",
+        "big_src": "img/gallery/big/asus_a600_front_angle.jpg"
       },
       {
-        "src": "img/gallery/apple_iphone_16e_find_my_via_satellite_250219.jpg",
-        "alt": "apple iphone 16e find my via satellite 250219",
-        "href": "index.php?m=gallery&id=7744&c=apple_iphone_16e_find_my_via_satellite_250219",
-        "title": "APPLE IPHONE 16E FIND MY VIA SATELLITE 250219",
-        "big_src": "img/gallery/big/apple_iphone_16e_find_my_via_satellite_250219.jpg"
+        "src": "img/gallery/asus_eee_pad_memo_3d.jpg",
+        "alt": "asus eee pad memo 3d",
+        "href": "index.php?m=gallery&id=2543&c=asus_eee_pad_memo_3d",
+        "title": "ASUS EEE PAD MEMO 3D",
+        "big_src": "img/gallery/big/asus_eee_pad_memo_3d.jpg"
       },
       {
-        "src": "img/gallery/apple_iphone_16e_front_and_back_250219.jpg",
-        "alt": "apple iphone 16e front and back 250219",
-        "href": "index.php?m=gallery&id=7739&c=apple_iphone_16e_front_and_back_250219",
-        "title": "APPLE IPHONE 16E FRONT AND BACK 250219",
-        "big_src": "img/gallery/big/apple_iphone_16e_front_and_back_250219.jpg"
+        "src": "img/gallery/asus_eee_pad_memo_3d_in_hand.jpg",
+        "alt": "asus eee pad memo 3d in hand",
+        "href": "index.php?m=gallery&id=2544&c=asus_eee_pad_memo_3d_in_hand",
+        "title": "ASUS EEE PAD MEMO 3D IN HAND",
+        "big_src": "img/gallery/big/asus_eee_pad_memo_3d_in_hand.jpg"
       }
     ]
   }
