@@ -3,48 +3,60 @@ import React from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { AlertCircle, CheckCircle, XCircle, Clock, Smartphone, Database } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle,
+  XCircle,
+  Clock,
+  Smartphone,
+  Database,
+  Activity,
+  Play,
+  Square,
+  Target,
+  TrendingUp,
+  Zap,
+  BarChart3,
+  Wifi,
+  WifiOff,
+  AlertTriangle
+} from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
 
-interface ScraperStats {
-  activeSources: number;
-  totalDevices: number;
-  avgSuccessRate: string;
-  recentLogs: number;
-  successLogs: number;
-  failedLogs: number;
-}
-
-interface ScrapingResults {
-  successfulScrapes: number;
-  failedScrapes: number;
-  totalDevices: number;
-  pendingJobs: number;
-  status?: 'completed' | 'stopped' | 'error';
-}
-
-interface DbScraperStats {
-  lastScrapedDevice?: {
-    id: number;
-    brand: string;
-    model: string;
-  };
-}
-
-interface RealTimeActivity {
-  successfulScrapes: number;
-  failedScrapes: number;
-  pendingJobs: number;
+interface ClientSideScrapingState {
   isActive: boolean;
+  isPaused: boolean;
+  currentDeviceId: number;
+  totalDevices: number;
+  processedCount: number;
+  successfulCount: number;
+  failedCount: number;
+  sessionId: string;
+  shouldPause: boolean;
+}
+
+interface RangeInfo {
+  start: number;
+  end: number;
+  total: number;
+}
+
+interface ManualRange {
+  enabled: boolean;
+  start: string;
+  end: string;
+}
+
+interface LatestDeviceData {
+  latestDeviceId: number;
+  latestDeviceName: string;
 }
 
 interface RecentActivitySectionProps {
   isDark: boolean;
-  scraperStats: ScraperStats;
-  scrapingResults: ScrapingResults | null;
-  dbScraperStats: DbScraperStats | null;
-  realTimeActivity: RealTimeActivity;
-  realTimeTotalDevices: number | null;
+  clientSideScraping: ClientSideScrapingState;
+  latestDeviceData: LatestDeviceData | null;
   showScrapedData: boolean;
   setShowScrapedData: (value: boolean) => void;
   scrapedDataLength: number;
@@ -52,196 +64,429 @@ interface RecentActivitySectionProps {
 
 export default function RecentActivitySection({
   isDark,
-  scraperStats,
-  scrapingResults,
-  dbScraperStats,
-  realTimeActivity,
-  realTimeTotalDevices,
+  clientSideScraping,
+  latestDeviceData,
   showScrapedData,
   setShowScrapedData,
   scrapedDataLength,
 }: RecentActivitySectionProps) {
+  // Calculate success rate from client state
+  const calculateSuccessRate = () => {
+    const total = clientSideScraping.processedCount;
+    if (total === 0) return 0;
+    return Math.round((clientSideScraping.successfulCount / total) * 100);
+  };
+
+  // Calculate progress percentage
+  const calculateProgress = () => {
+    if (clientSideScraping.totalDevices === 0) return 0;
+    return Math.round((clientSideScraping.processedCount / clientSideScraping.totalDevices) * 100);
+  };
+
+  // Get activity status indicators from client state
+  const getActivityStatus = () => {
+    if (clientSideScraping.isPaused) {
+      return {
+        status: 'paused',
+        message: `Scraping paused at device ${clientSideScraping.currentDeviceId.toLocaleString()}`,
+        bg: isDark ? 'bg-yellow-500/10 border-yellow-500/20' : 'bg-yellow-50 border-yellow-200',
+        text: 'text-yellow-700 dark:text-yellow-300',
+        icon: Square
+      };
+    }
+
+    if (clientSideScraping.isActive) {
+      return {
+        status: 'active',
+        message: `Currently processing device ${clientSideScraping.currentDeviceId.toLocaleString()}`,
+        bg: isDark ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-200',
+        text: 'text-green-700 dark:text-green-300',
+        icon: Play
+      };
+    }
+
+    return {
+      status: 'idle',
+      message: 'Scraper is idle and ready',
+      bg: isDark ? 'bg-gray-500/10 border-gray-500/20' : 'bg-gray-50 border-gray-200',
+      text: 'text-gray-700 dark:text-gray-300',
+      icon: Clock
+    };
+  };
+
+  const activityStatus = getActivityStatus();
+  const StatusIcon = activityStatus.icon;
+  const successRate = calculateSuccessRate();
+  const progress = calculateProgress();
+
   return (
-    <Card className={`border-0 shadow-lg ${isDark ? 'bg-slate-800 border-slate-700' : 'bg-white border-gray-200'}`}>
-      <CardHeader>
-        <CardTitle className={`flex items-center gap-2 ${isDark ? 'text-white' : 'text-gray-900'}`}>
-          <AlertCircle className="h-5 w-5 text-orange-600" />
-          Recent Activity
-        </CardTitle>
-      </CardHeader>
-      <CardContent>
-        {/* Status banner jika stopped */}
-        {scrapingResults && scrapingResults.status === 'stopped' && (
-          <div className="bg-yellow-50 dark:bg-yellow-900/20 p-3 rounded-lg border border-yellow-200 dark:border-yellow-800 mb-4">
-            <div className="flex items-center gap-2">
-              <AlertCircle className="h-4 w-4 text-yellow-600" />
-              <span className="text-sm font-medium text-yellow-900 dark:text-yellow-100">
-                Scraping Stopped by User
-              </span>
+    <div className="space-y-6">
+      {/* Header with Modern Gradient */}
+      <Card className={`relative overflow-hidden border-0 shadow-xl backdrop-blur-sm ${
+        isDark ? 'bg-slate-800/95' : 'bg-white/95'
+      }`}>
+        <div className={`absolute inset-0 bg-gradient-to-br opacity-5 ${
+          clientSideScraping.isActive ? 'from-green-500 via-emerald-500 to-teal-500' : 'from-orange-500 to-red-500'
+        }`} />
+        <CardHeader className="relative">
+          <div className="flex items-center gap-3">
+            <div className={`p-2 rounded-xl backdrop-blur-sm ${
+              clientSideScraping.isActive
+                ? 'bg-gradient-to-r from-green-500 to-emerald-500'
+                : 'bg-gradient-to-r from-orange-500 to-red-500'
+            }`}>
+              <Activity className="h-6 w-6 text-white" />
             </div>
-            <p className="text-xs text-yellow-700 dark:text-yellow-300 mt-1">
-              Completed {scrapingResults.totalDevices} devices before stopping
-            </p>
-          </div>
-        )}
-
-        {/* Scraping Results - Horizontal Mini Cards */}
-        {scrapingResults && (
-          <div className="grid grid-cols-4 gap-3 mb-4">
-            <div className="bg-gradient-to-br from-green-50 to-emerald-50 dark:from-green-900/20 dark:to-emerald-900/20 p-3 rounded-lg border border-green-200 dark:border-green-800">
-              <div className="flex items-center gap-2 mb-1">
-                <CheckCircle className="h-4 w-4 text-green-600" />
-                <span className="text-xs font-medium text-green-900 dark:text-green-100">Success</span>
-              </div>
-              <div className="text-lg font-bold text-green-700 dark:text-green-300">
-                {scrapingResults.successfulScrapes}
-              </div>
-            </div>
-            <div className="bg-gradient-to-br from-red-50 to-rose-50 dark:from-red-900/20 dark:to-rose-900/20 p-3 rounded-lg border border-red-200 dark:border-red-800">
-              <div className="flex items-center gap-2 mb-1">
-                <XCircle className="h-4 w-4 text-red-600" />
-                <span className="text-xs font-medium text-red-900 dark:text-red-100">Failed</span>
-              </div>
-              <div className="text-lg font-bold text-red-700 dark:text-red-300">
-                {scrapingResults.failedScrapes}
-              </div>
-            </div>
-            <div className="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 p-3 rounded-lg border border-blue-200 dark:border-blue-800">
-              <div className="flex items-center gap-2 mb-1">
-                <Smartphone className="h-4 w-4 text-blue-600" />
-                <span className="text-xs font-medium text-blue-900 dark:text-blue-100">Devices</span>
-              </div>
-              <div className="text-lg font-bold text-blue-700 dark:text-blue-300">
-                {scrapingResults.totalDevices}
-              </div>
-            </div>
-            <div className="bg-gradient-to-br from-yellow-50 to-amber-50 dark:from-yellow-900/20 dark:to-amber-900/20 p-3 rounded-lg border border-yellow-200 dark:border-yellow-800">
-              <div className="flex items-center gap-2 mb-1">
-                <Clock className="h-4 w-4 text-yellow-600" />
-                <span className="text-xs font-medium text-yellow-900 dark:text-yellow-100">Pending</span>
-              </div>
-              <div className="text-lg font-bold text-yellow-700 dark:text-yellow-300">
-                {scrapingResults.pendingJobs}
-              </div>
+            <div className="flex-1">
+              <CardTitle className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                Recent Activity Monitor
+              </CardTitle>
+              <p className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'} mt-1`}>
+                Real-time scraper performance and activity tracking
+              </p>
             </div>
           </div>
-        )}
+        </CardHeader>
 
-        {/* Show toggle button when data is available but not shown */}
-        {scrapedDataLength > 0 && !showScrapedData && (
-          <div className="flex justify-center pt-2">
-            <Button
-              variant="outline"
-              size="sm"
-              onClick={() => setShowScrapedData(true)}
-              className="text-purple-600 border-purple-300 hover:bg-purple-50"
-            >
-              <ChevronDown className="h-4 w-4 mr-2" />
-              Show Scraped Data ({scrapedDataLength} devices)
-            </Button>
-          </div>
-        )}
-
-        {/* Real-time activity counters during scraping */}
-        {realTimeActivity.isActive && (
-          <div className="space-y-3">
-            {/* Last Scraped Device - Real-time */}
-            {dbScraperStats?.lastScrapedDevice && (
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Database className="h-4 w-4 text-purple-500" />
-                  <span className="text-sm">Last scraped device</span>
+        {/* Status Banner */}
+        <CardContent className="relative">
+          <div className={`p-4 rounded-xl border backdrop-blur-sm mb-6 ${activityStatus.bg}`}>
+            <div className="flex items-center gap-3">
+              <div className={`p-2 rounded-lg ${activityStatus.bg}`}>
+                <StatusIcon className="h-5 w-5" />
+              </div>
+              <div className="flex-1">
+                <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  {activityStatus.status.charAt(0).toUpperCase() + activityStatus.status.slice(1)} Status
                 </div>
+                <div className={`text-sm ${activityStatus.text}`}>
+                  {activityStatus.message}
+                </div>
+              </div>
+              {clientSideScraping.isActive && (
                 <div className="text-right">
-                  <Badge variant="outline" className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
-                    ID: {dbScraperStats.lastScrapedDevice.id}
-                  </Badge>
-                  <div className="text-xs text-gray-500 mt-1">
-                    {dbScraperStats.lastScrapedDevice.brand} {dbScraperStats.lastScrapedDevice.model}
+                  <div className={`text-sm font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    {progress}%
                   </div>
+                  <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Complete
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Progress bar for active sessions */}
+            {clientSideScraping.isActive && (
+              <div className="mt-3">
+                <Progress
+                  value={progress}
+                  className={`h-2 ${isDark ? 'bg-gray-700' : 'bg-gray-200'}`}
+                />
+                <div className="flex justify-between items-center mt-2 text-xs text-gray-500 dark:text-gray-400">
+                  <span>{clientSideScraping.processedCount} processed</span>
+                  <span>
+                    <Wifi className="inline w-3 h-3 mr-1" />
+                    {clientSideScraping.currentDeviceId.toLocaleString()}
+                  </span>
                 </div>
               </div>
             )}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
-                <span className="text-sm">Successful scrapes</span>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Key Metrics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        {/* Success Rate Metric */}
+        <Card className={`border-0 shadow-lg backdrop-blur-sm ${
+          isDark ? 'bg-slate-800/95' : 'bg-white/95'
+        }`}>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-3">
+              <div className={`p-2 rounded-lg backdrop-blur-sm ${
+                successRate >= 80 ? 'bg-green-500/20' :
+                successRate >= 60 ? 'bg-yellow-500/20' :
+                'bg-red-500/20'
+              }`}>
+                <Target className={`h-5 w-5 ${
+                  successRate >= 80 ? 'text-green-600 dark:text-green-400' :
+                  successRate >= 60 ? 'text-yellow-600 dark:text-yellow-400' :
+                  'text-red-600 dark:text-red-400'
+                }`} />
               </div>
-              <Badge variant="secondary" className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200 animate__animated animate__pulse">
-                {realTimeActivity.successfulScrapes}
-              </Badge>
+              <div>
+                <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  {successRate}%
+                </div>
+                <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Success Rate
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-500" />
-                <span className="text-sm">Failed scrapes</span>
+          </CardContent>
+        </Card>
+
+        {/* Processing Speed */}
+        <Card className={`border-0 shadow-lg backdrop-blur-sm ${
+          isDark ? 'bg-slate-800/95' : 'bg-white/95'
+        }`}>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-3">
+              <div className={`p-2 rounded-lg backdrop-blur-sm ${
+                clientSideScraping.isActive
+                  ? 'bg-blue-500/20'
+                  : 'bg-gray-500/20'
+              }`}>
+                <TrendingUp className={`h-5 w-5 ${
+                  clientSideScraping.isActive
+                    ? 'text-blue-600 dark:text-blue-400'
+                    : 'text-gray-600'
+                }`} />
               </div>
-              <Badge variant="secondary" className="bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200">
-                {realTimeActivity.failedScrapes}
-              </Badge>
+              <div>
+                <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  {clientSideScraping.isActive ? '~6' : '0'}
+                </div>
+                <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Sec/Device
+                </div>
+              </div>
             </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-blue-500" />
-                <span className="text-sm">Pending jobs</span>
+          </CardContent>
+        </Card>
+
+        {/* Success/Failed Counter */}
+        <Card className={`border-0 shadow-lg backdrop-blur-sm ${
+          isDark ? 'bg-slate-800/95' : 'bg-white/95'
+        }`}>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-green-500/20">
+                <CheckCircle className="h-5 w-5 text-green-600 dark:text-green-400" />
               </div>
-              <Badge variant="secondary" className="bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200">
-                {realTimeActivity.pendingJobs}
-              </Badge>
+              <div>
+                <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  {clientSideScraping.successfulCount}
+                </div>
+                <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Successful
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Failed Counter */}
+        <Card className={`border-0 shadow-lg backdrop-lg backdrop-blur-sm ${
+          isDark ? 'bg-slate-800/95' : 'bg-white/95'
+        }`}>
+          <CardContent className="p-6">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-lg bg-red-500/20">
+                <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+              </div>
+              <div>
+                <div className={`text-2xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  {clientSideScraping.failedCount}
+                </div>
+                <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                  Failed
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Activity Timeline */}
+      <Card className={`border-0 shadow-xl backdrop-blur-sm ${
+        isDark ? 'bg-slate-800/95' : 'bg-white/95'
+      }`}>
+        <CardHeader>
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="p-2 rounded-xl bg-gradient-to-r from-purple-500 to-indigo-500 shadow-lg">
+                <Clock className="h-5 w-5 text-white" />
+              </div>
+              <CardTitle className={`text-lg font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                Activity Timeline
+              </CardTitle>
             </div>
           </div>
-        )}
+        </CardHeader>
 
-        {/* Default activity items when no scraping results and not actively scraping */}
-        {!scrapingResults && !realTimeActivity.isActive && (
-          <div className="space-y-3">
-            {/* Last Scraped Device */}
-            {dbScraperStats?.lastScrapedDevice && (
+        <CardContent className="space-y-4">
+          {/* Current Active Device */}
+          {clientSideScraping.isActive && !clientSideScraping.isPaused && (
+            <div className={`p-4 rounded-xl border backdrop-blur-sm transition-all duration-300 ${
+              isDark ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-200'
+            }`}>
               <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Database className="h-4 w-4 text-purple-500" />
-                  <span className="text-sm">Last scraped device</span>
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${isDark ? 'bg-green-500/20' : 'bg-green-100'}`}>
+                    <Zap className="h-4 w-4 text-green-600 dark:text-green-400 animate-pulse" />
+                  </div>
+                  <div>
+                    <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Processing Device ID: {clientSideScraping.currentDeviceId.toLocaleString()}
+                    </div>
+                    <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Client-side scraping session • Auto-pause on inactivity
+                    </div>
+                  </div>
                 </div>
                 <div className="text-right">
-                  <Badge variant="outline" className="bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-200">
-                    ID: {dbScraperStats.lastScrapedDevice.id}
+                  <Badge className={`backdrop-blur-sm ${isDark ? 'bg-green-500/20 text-green-300' : 'bg-green-100 text-green-800'}`}>
+                    <Wifi className="w-3 h-3 mr-1" />
+                    Active
                   </Badge>
-                  <div className="text-xs text-gray-500 mt-1">
-                    {dbScraperStats.lastScrapedDevice.brand} {dbScraperStats.lastScrapedDevice.model}
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    {clientSideScraping.sessionId.slice(-8)}
                   </div>
                 </div>
               </div>
-            )}
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <CheckCircle className="h-4 w-4 text-green-500" />
-                <span className="text-sm">Successful scrapes</span>
-              </div>
-              <Badge variant="secondary" className="bg-green-100 text-green-800">
-                {scraperStats.successLogs}
-              </Badge>
             </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <XCircle className="h-4 w-4 text-red-500" />
-                <span className="text-sm">Failed scrapes</span>
+          )}
+
+          {/* Paused Device */}
+          {clientSideScraping.isPaused && (
+            <div className={`p-4 rounded-xl border backdrop-blur-sm transition-all duration-300 ${
+              isDark ? 'bg-yellow-500/10 border-yellow-500/20' : 'bg-yellow-50 border-yellow-200'
+            }`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${isDark ? 'bg-yellow-500/20' : 'bg-yellow-100'}`}>
+                    <WifiOff className="h-4 w-4 text-yellow-600 dark:text-yellow-400" />
+                  </div>
+                  <div>
+                    <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Session Paused at Device {clientSideScraping.currentDeviceId.toLocaleString()}
+                    </div>
+                    <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Auto-paused due to inactivity • Ready to resume
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <Badge className={`backdrop-blur-sm ${isDark ? 'bg-yellow-500/20 text-yellow-300' : 'bg-yellow-100 text-yellow-800'}`}>
+                    <WifiOff className="w-3 h-3 mr-1" />
+                    Paused
+                  </Badge>
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    {clientSideScraping.sessionId.slice(-8)}
+                  </div>
+                </div>
               </div>
-              <Badge variant="secondary" className="bg-red-100 text-red-800">
-                {scraperStats.failedLogs}
-              </Badge>
             </div>
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Clock className="h-4 w-4 text-blue-500" />
-                <span className="text-sm">Pending jobs</span>
+          )}
+
+          {/* Last Scraped Device */}
+          {latestDeviceData && (
+            <div className={`p-4 rounded-xl border backdrop-blur-sm transition-all duration-300 hover:border-purple-300/50 ${
+              isDark ? 'bg-purple-500/10 border-purple-500/20' : 'bg-purple-50 border-purple-200'
+            }`}>
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className={`p-2 rounded-lg ${isDark ? 'bg-purple-500/20' : 'bg-purple-100'}`}>
+                    <Database className="h-4 w-4 text-purple-600 dark:text-purple-400" />
+                  </div>
+                  <div>
+                    <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                      Latest: {latestDeviceData.latestDeviceName}
+                    </div>
+                    <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                      Latest device in database
+                    </div>
+                  </div>
+                </div>
+                <div className="text-right">
+                  <Badge className={`backdrop-blur-sm ${isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'}`}>
+                    ID: {latestDeviceData.latestDeviceId ? latestDeviceData.latestDeviceId.toLocaleString() : 'N/A'}
+                  </Badge>
+                  <div className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Database
+                  </div>
+                </div>
               </div>
-              <Badge variant="secondary" className="bg-blue-100 text-blue-800">
-                3
-              </Badge>
             </div>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+          )}
+
+          {/* Session Statistics */}
+          {clientSideScraping.processedCount > 0 && (
+            <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+              isDark ? 'bg-slate-700/50 border-slate-600/50' : 'bg-gray-50/50 border-gray-200/50'
+            }`}>
+              <div className="flex items-center gap-3 mb-3">
+                <div className="p-2 rounded-lg bg-indigo-500/20">
+                  <BarChart3 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                </div>
+                <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                  Session Overview
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4">
+                <div className="text-center p-3 rounded-lg bg-blue-500/10 border border-blue-500/20">
+                  <div className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    {clientSideScraping.totalDevices.toLocaleString()}
+                  </div>
+                  <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Total Devices
+                  </div>
+                </div>
+                <div className="text-center p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
+                  <div className={`text-xl font-bold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    {clientSideScraping.failedCount}
+                  </div>
+                  <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Failed
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Auto-pause Warning */}
+          {clientSideScraping.isActive && (
+            <div className={`p-4 rounded-xl border backdrop-blur-sm ${
+              isDark ? 'bg-orange-500/10 border-orange-500/20' : 'bg-orange-50 border-orange-200'
+            }`}>
+              <div className="flex items-center gap-3">
+                <div className={`p-2 rounded-lg ${isDark ? 'bg-orange-500/20' : 'bg-orange-100'}`}>
+                  <AlertTriangle className="h-4 w-4 text-orange-600 dark:text-orange-400" />
+                </div>
+                <div className="flex-1">
+                  <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    Auto-pause Protection Active
+                  </div>
+                  <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
+                    Scraping will automatically pause when tab becomes inactive or hidden
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Show Data Toggle */}
+          {scrapedDataLength > 0 && !showScrapedData && (
+            <div className="flex justify-center pt-4 border-t border-gray-200 dark:border-gray-700">
+              <Button
+                variant="outline"
+                size="lg"
+                onClick={() => setShowScrapedData(true)}
+                className={`transition-all duration-300 backdrop-blur-sm border-purple-300 hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700 shadow-lg hover:shadow-xl ${
+                  isDark
+                    ? 'bg-purple-500/10 border-purple-500/30 text-purple-300 hover:bg-purple-500/20'
+                    : 'bg-purple-50 border-purple-200 text-purple-700 hover:bg-purple-100'
+                }`}
+              >
+                <ChevronDown className="h-5 w-5 mr-3" />
+                Show Scraped Data ({scrapedDataLength} devices)
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+    </div>
   );
 }

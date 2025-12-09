@@ -21,7 +21,6 @@ export default function AdminPage() {
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
-
   const handleRefresh = async () => {
     setRefreshing(true);
     setTimeout(() => setRefreshing(false), 1000);

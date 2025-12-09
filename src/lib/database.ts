@@ -59,6 +59,17 @@ export interface Device {
   updatedAt?: string;
 }
 
+// Name mapping interface
+export interface NameMapping {
+  id?: number;
+  mapping_type: 'table' | 'column';
+  original_name: string;
+  transformed_name: string;
+  section_name?: string;
+  created_at?: string;
+  updated_at?: string;
+}
+
 // Activity interface
 export interface Activity {
   id?: number;
@@ -214,8 +225,8 @@ export async function createDeviceWithId(uuid: string, deviceData: Omit<Device, 
     // Insert with deterministic UUID (will fail if UUID already exists due to PRIMARY KEY constraint)
     try {
       const [result] = await connection.execute(`
-        INSERT INTO devices (deviceId, id, name, brand, model, specs, imageUrl, createdAt, updatedAt)
-        VALUES (?, ?, ?, ?, ?, ?, ?, NOW(), NOW())
+        INSERT INTO devices (deviceId, id, name, brand, model, specs, imageUrl)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
         ON DUPLICATE KEY UPDATE
           name = VALUES(name),
           brand = VALUES(brand),
@@ -233,7 +244,13 @@ export async function createDeviceWithId(uuid: string, deviceData: Omit<Device, 
 
     // Get the device
     const [rows] = await connection.execute(`SELECT * FROM devices WHERE id = ?`, [uuid]);
-    return (rows as Device[])[0];
+    const devices = rows as Device[];
+
+    if (!devices || devices.length === 0) {
+      throw new Error(`Device with UUID ${uuid} not found after creation`);
+    }
+
+    return devices[0];
   } catch (error) {
     console.error('❌ Error creating device with ID:', error);
     throw error;
@@ -353,18 +370,76 @@ export const devicesDB = {
     }
   },
 
-  // Get devices with optional limit
-  getDevices: async (limit?: number): Promise<Device[]> => {
+  // Find device by ID (UUID)
+  findDeviceById: async (id: string): Promise<Device | null> => {
     const connection = await pool.getConnection();
 
     try {
-      const sql = limit ? 'SELECT * FROM devices ORDER BY updatedAt DESC LIMIT ?' : 'SELECT * FROM devices ORDER BY updatedAt DESC';
-      const params = limit ? [limit] : [];
+      const [rows] = await connection.execute(`
+        SELECT * FROM devices WHERE id = ?
+      `, [id]);
 
+      return (rows as Device[]).length > 0 ? (rows as Device[])[0] : null;
+    } catch (error) {
+      console.error('Error finding device by ID:', error);
+      return null;
+    } finally {
+      connection.release();
+    }
+  },
+
+  // Get devices with optional limit and sorting
+  getDevices: async (limit?: number, orderBy?: { [key: string]: string | { sort: string; nulls?: string } }): Promise<Device[]> => {
+    const connection = await pool.getConnection();
+
+    try {
+      let sql = 'SELECT * FROM devices';
+      const params: any[] = [];
+
+      // Build ORDER BY clause
+      if (orderBy && Object.keys(orderBy).length > 0) {
+        const orderParts: string[] = [];
+        for (const [field, direction] of Object.entries(orderBy)) {
+          if (typeof direction === 'string' && ['asc', 'desc'].includes(direction.toLowerCase())) {
+            // Special handling for deviceId - sort numerically
+            if (field === 'deviceId') {
+              orderParts.push(`CAST(\`${field}\` AS UNSIGNED) ${direction.toUpperCase()}`);
+            } else {
+              orderParts.push(`\`${field}\` ${direction.toUpperCase()}`);
+            }
+          } else if (typeof direction === 'object' && direction.sort) {
+            const sortDir = direction.sort.toUpperCase();
+            if (['ASC', 'DESC'].includes(sortDir)) {
+              let clause = `\`${field}\` ${sortDir}`;
+              if (direction.nulls) {
+                clause += ` ${direction.nulls.toUpperCase()}`;
+              }
+              orderParts.push(clause);
+            }
+          }
+        }
+        if (orderParts.length > 0) {
+          sql += ' ORDER BY ' + orderParts.join(', ');
+        }
+      } else {
+        // Default sorting if no orderBy specified
+        sql += ' ORDER BY updatedAt DESC';
+      }
+
+      // Add LIMIT
+      if (limit !== undefined) {
+        sql += ' LIMIT ?';
+        params.push(limit);
+      }
+
+      console.log('Executing SQL:', sql, 'Params:', params);
       const [rows] = await connection.execute(sql, params);
-      return rows as Device[];
+      const devices = Array.isArray(rows) ? rows : [];
+      console.log(`Retrieved ${devices.length} devices from database`);
+      return devices as Device[];
     } catch (error) {
       console.error('Error getting devices:', error);
+      // Return empty array instead of throwing to prevent API crash
       return [];
     } finally {
       connection.release();
@@ -434,8 +509,12 @@ export const deviceFeaturesDB = {
     const connection = await pool.getConnection();
 
     try {
+      // deviceId parameter is the PhoneDB deviceId (like "12984"), but device_features.deviceId is the UUID
+      // So we need to join with devices table to find the correct UUID
       const [rows] = await connection.execute(`
-        SELECT * FROM device_features WHERE deviceId = ? ORDER BY createdAt ASC
+        SELECT df.* FROM device_features df
+        JOIN devices d ON df.deviceId = d.id
+        WHERE d.deviceId = ? ORDER BY df.createdAt ASC
       `, [deviceId]);
 
       return rows as DeviceFeature[];
@@ -547,6 +626,23 @@ const initializeAdditionalTables = async (): Promise<void> => {
     connection = await pool.getConnection();
     console.log('🔧 Ensuring additional tables exist...');
 
+    // Create name_mapping table
+    await connection.execute(`
+      CREATE TABLE IF NOT EXISTS name_mapping (
+        id INT AUTO_INCREMENT PRIMARY KEY,
+        mapping_type ENUM('table', 'column') NOT NULL,
+        original_name VARCHAR(255) NOT NULL,
+        transformed_name VARCHAR(255) NOT NULL,
+        section_name VARCHAR(255) NULL,
+        created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+        updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+        UNIQUE KEY unique_mapping (mapping_type, original_name, section_name),
+        INDEX idx_mapping_type (mapping_type),
+        INDEX idx_original_name (original_name)
+      )
+    `);
+    console.log('✅ name_mapping table ready');
+
     // Create device_features table
     await connection.execute(`
       CREATE TABLE IF NOT EXISTS device_features (
@@ -562,7 +658,9 @@ const initializeAdditionalTables = async (): Promise<void> => {
     `);
     console.log('✅ device_features table ready');
 
-    // Create device_specifications table
+    // NOTE: device_specifications table creation commented out due to foreign key constraint issues
+    // The user requested not to create this table
+    /*
     await connection.execute(`
       CREATE TABLE IF NOT EXISTS device_specifications (
         id INT AUTO_INCREMENT PRIMARY KEY,
@@ -576,6 +674,7 @@ const initializeAdditionalTables = async (): Promise<void> => {
       )
     `);
     console.log('✅ device_specifications table ready');
+    */
 
     console.log('✅ All tables initialized successfully');
   } catch (error) {
@@ -588,10 +687,24 @@ const initializeAdditionalTables = async (): Promise<void> => {
   }
 };
 
-// Utility function to generate UUID v4
+// Utility function to generate deterministic UUID from deviceId
 export function deviceIdToUUID(deviceId: string | number): string {
-  // Generate proper UUID v4 format like "50250250-5025-4502-8250-502502502502"
-  return uuidv4();
+  // Convert deviceId to string and create a hash-based UUID
+  const deviceIdStr = deviceId.toString();
+  let hash = 0;
+
+  // Simple hash function
+  for (let i = 0; i < deviceIdStr.length; i++) {
+    const char = deviceIdStr.charCodeAt(i);
+    hash = ((hash << 5) - hash) + char;
+    hash = hash & hash; // Convert to 32-bit integer
+  }
+
+  // Create deterministic UUID-like string based on hash
+  const hashStr = Math.abs(hash).toString(16).padStart(8, '0');
+  const uuid = `${hashStr.substr(0, 8)}-${hashStr.substr(0, 4)}-${hashStr.substr(0, 4)}-${hashStr.substr(0, 4)}-${hashStr.substr(0, 12)}`;
+
+  return uuid;
 }
 
 // Activity operations
@@ -653,92 +766,136 @@ export const activitiesDB = {
   }
 };
 
-// Backward compatibility - mock Prisma client interface for existing code
-class MockPrismaClient {
-  $disconnect = async () => {};
+// Name mapping operations
+export const nameMappingDB = {
+  // Insert or update a name mapping
+  insertMapping: async (mapping: Omit<NameMapping, 'id' | 'created_at' | 'updated_at'>): Promise<number> => {
+    const connection = await pool.getConnection();
 
-  device = {
-    create: async (data: any) => {
-      try {
-        return await devicesDB.createDevice(data.data);
-      } catch (error) {
-        return { id: Date.now(), ...data.data };
-      }
-    },
-    findMany: async (options: any) => {
-      try {
-        return await devicesDB.getDevices(options.take);
-      } catch (error) {
-        return [];
-      }
-    },
-    findUnique: async (options: any) => {
-      try {
-        if (options.where?.name) {
-          return await devicesDB.findDeviceByName(options.where.name);
-        }
-        return null;
-      } catch (error) {
-        return null;
-      }
-    },
-    count: async (options: any) => {
-      try {
-        const devices = await devicesDB.getDevices();
-        return devices.length;
-      } catch (error) {
-        return 0;
-      }
-    },
-    aggregate: async (options: any) => ({ _count: { id: 0 } }),
-    update: async (options: any) => {
-      try {
-        // For updates, we need the name from where clause and update data
-        const deviceName = options.where?.name || options.where?.id;
-        return await devicesDB.updateDevice(deviceName, options.data);
-      } catch (error) {
-        console.error('Mock Prisma update error:', error);
-        throw error;
-      }
-    },
-    delete: async (options: any) => ({})
-  };
+    try {
+      const [result] = await connection.execute(`
+        INSERT INTO name_mapping (mapping_type, original_name, transformed_name, section_name)
+        VALUES (?, ?, ?, ?)
+        ON DUPLICATE KEY UPDATE
+          updated_at = CURRENT_TIMESTAMP
+      `, [
+        mapping.mapping_type,
+        mapping.original_name,
+        mapping.transformed_name,
+        mapping.section_name || null
+      ]);
 
-  brand = {
-    create: async (data: any) => ({ id: Date.now(), ...data.data }),
-    findUnique: async (options: any) => null,
-    update: async (options: any) => ({}),
-    aggregate: async (options: any) => ({ _count: { id: 0 } })
-  };
-
-  deviceKeyFeature = {
-    create: async (data: any) => ({ id: Date.now(), ...data.data })
-  };
-
-  activity = {
-    create: async (data: any) => {
-      try {
-        return await activitiesDB.createActivity(data.data);
-      } catch (error) {
-        return {
-          id: Date.now(),
-          ...data.data,
-          createdAt: new Date()
-        };
-      }
-    },
-    findMany: async (options: any) => {
-      try {
-        return await activitiesDB.getActivities(options.take, options.skip);
-      } catch (error) {
-        return [];
-      }
+      return (result as any).insertId || 0;
+    } catch (error) {
+      console.error('Error inserting name mapping:', error);
+      throw error;
+    } finally {
+      connection.release();
     }
-  };
-}
+  },
 
-export const devicesPrisma = new MockPrismaClient();
-export const websitePrisma = new MockPrismaClient();
+  // Get mapping by original name and type
+  getMapping: async (mappingType: 'table' | 'column', originalName: string, sectionName?: string): Promise<NameMapping | null> => {
+    const connection = await pool.getConnection();
+
+    try {
+      let sql = `
+        SELECT * FROM name_mapping
+        WHERE mapping_type = ? AND original_name = ?
+      `;
+      const params: any[] = [mappingType, originalName];
+
+      if (sectionName) {
+        sql += ' AND section_name = ?';
+        params.push(sectionName);
+      }
+
+      sql += ' ORDER BY created_at DESC LIMIT 1';
+
+      const [rows] = await connection.execute(sql, params);
+      return (rows as NameMapping[]).length > 0 ? (rows as NameMapping[])[0] : null;
+    } catch (error) {
+      console.error('Error getting name mapping:', error);
+      return null;
+    } finally {
+      connection.release();
+    }
+  },
+
+  // Get all mappings of a specific type
+  getMappingsByType: async (mappingType: 'table' | 'column'): Promise<NameMapping[]> => {
+    const connection = await pool.getConnection();
+
+    try {
+      const sql = 'SELECT * FROM name_mapping WHERE mapping_type = ?';
+      const [rows] = await connection.execute(sql, [mappingType]);
+      return rows as NameMapping[];
+    } catch (error) {
+      console.error('Error getting name mappings:', error);
+      return [];
+    } finally {
+      connection.release();
+    }
+  },
+
+  // Delete all mappings (no longer device-specific)
+  deleteAllMappings: async (): Promise<boolean> => {
+    const connection = await pool.getConnection();
+
+    try {
+      await connection.execute('TRUNCATE TABLE name_mapping');
+      return true;
+    } catch (error) {
+      console.error('Error deleting name mappings:', error);
+      return false;
+    } finally {
+      connection.release();
+    }
+  },
+
+  // Get transformed name with fallback to transformation function
+  getTransformedName: async (
+    mappingType: 'table' | 'column',
+    originalName: string,
+    deviceId?: string,
+    sectionName?: string,
+    transformFunction?: (name: string) => string
+  ): Promise<string> => {
+    // First check if we have a mapping in the database
+    const existingMapping = await nameMappingDB.getMapping(mappingType, originalName, sectionName);
+
+    if (existingMapping) {
+      return existingMapping.transformed_name;
+    }
+
+    // If no mapping exists, use the transform function
+    if (transformFunction) {
+      const transformed = transformFunction(originalName);
+
+      // Store the mapping for future use
+      try {
+        await nameMappingDB.insertMapping({
+          mapping_type: mappingType,
+          original_name: originalName,
+          transformed_name: transformed,
+          section_name: sectionName
+        });
+      } catch (insertError) {
+        console.warn('Could not store name mapping:', insertError);
+      }
+
+      return transformed;
+    }
+
+    // Fallback to original name if no transform function
+    return originalName;
+  }
+};
+
+// Direct database access
+export { pool };
+
+// Direct database access functions - replacing Prisma mocks
 
 // Database maintenance functions
 export const dbMaintenance = {

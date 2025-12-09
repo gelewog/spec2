@@ -12,6 +12,7 @@ const nextConfig: NextConfig = {
       },
     ],
   },
+  turbo: false,
 };
 
 export default nextConfig;

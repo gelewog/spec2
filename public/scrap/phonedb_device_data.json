@@ -1,8 +1,8 @@
 {
-  "device_name": "i-mobile IQ X zeen Dual SIM",
+  "device_name": "Motorola Moto E4 LTE LATAM XT1764  (Motorola Andy)",
   "main_image": {
-    "src": "img/i_mobile_iq_x_zeen.jpg",
-    "alt": "i-mobile IQ X zeen Dual SIM Detailed Tech Specs"
+    "src": "/img/motorola_moto_e4.jpg",
+    "alt": "Motorola Moto E4 LTE LATAM XT1764  (Motorola Andy) Detailed Tech Specs"
   },
   "features": [
     {
@@ -46,6 +46,11 @@
       "title": "Supported Cellular Data Links"
     },
     {
+      "src": "icons/32x32/lte.gif",
+      "alt": "Supported Cellular Data Links: lte",
+      "title": "Supported Cellular Data Links"
+    },
+    {
       "src": "icons/32x32/phone.gif",
       "alt": "Complementary Phone Services: phone",
       "title": "Complementary Phone Services"
@@ -59,11 +64,6 @@
       "src": "icons/32x32/speakerphone.gif",
       "alt": "Complementary Phone Services: speakerphone",
       "title": "Complementary Phone Services"
-    },
-    {
-      "src": "icons/32x32/dual_sim.gif",
-      "alt": "Dual Cellular Network Operation",
-      "title": "Dual Cellular Network Operation"
     },
     {
       "src": "icons/32x32/memory_card.gif",
@@ -91,9 +91,14 @@
       "title": "Supported GPS protocol(s)"
     },
     {
+      "src": "icons/32x32/glonass.gif",
+      "alt": "Supported GLONASS protocol(s)",
+      "title": "Supported GLONASS protocol(s)"
+    },
+    {
       "src": "icons/32x32/cam.gif",
-      "alt": "Number of effective pixels: 12.0 MP camera",
-      "title": "12.0 MP camera"
+      "alt": "Number of effective pixels: 8.0 MP camera",
+      "title": "8.0 MP camera"
     },
     {
       "src": "icons/32x32/cam_dual.gif",
@@ -102,8 +107,8 @@
     },
     {
       "src": "icons/32x32/cam2.gif",
-      "alt": "Secondary Camera Number of pixels: 8.0 MP sec. cam",
-      "title": "8.0 MP sec. cam"
+      "alt": "Secondary Camera Number of pixels: 4.9 MP sec. cam",
+      "title": "4.9 MP sec. cam"
     },
     {
       "src": "icons/32x32/compass.gif",
@@ -114,6 +119,11 @@
       "src": "icons/32x32/acc.gif",
       "alt": "Built-in accelerometer",
       "title": "Built-in accelerometer"
+    },
+    {
+      "src": "icons/32x32/fingerprint.gif",
+      "alt": "Additional sensors: fingerprint",
+      "title": "Additional sensors"
     }
   ],
   "sections": [
@@ -122,15 +132,35 @@
       "items": [
         {
           "key": "Brand",
-          "value": "i-mobile"
+          "value": "Motorola"
         },
         {
           "key": "Model",
-          "value": "IQ X zeen Dual SIM"
+          "value": "Moto E4 LTE LATAM XT1764"
         },
         {
           "key": "Released",
-          "value": "2015 Feb 28"
+          "value": "2017 Jul"
+        },
+        {
+          "key": "Announced",
+          "value": "2017 Jun 12"
+        },
+        {
+          "key": "Hardware Designer",
+          "value": "Lenovo"
+        },
+        {
+          "key": "Manufacturer",
+          "value": "Lenovo"
+        },
+        {
+          "key": "Codename",
+          "value": "Motorola Andy"
+        },
+        {
+          "key": "General Extras",
+          "value": "Haptic touch feedback"
         },
         {
           "key": "Device Category",
@@ -143,23 +173,23 @@
       "items": [
         {
           "key": "Width",
-          "value": "70 mm"
+          "value": "72.3 mm"
         },
         {
           "key": "Height",
-          "value": "145 mm"
+          "value": "144.7 mm"
         },
         {
           "key": "Depth",
-          "value": "7.9 mm"
+          "value": "8.99 mm"
         },
         {
           "key": "Bounding Volume",
-          "value": "80.2 ccm"
+          "value": "94.1 ccm"
         },
         {
           "key": "Mass",
-          "value": "140 g"
+          "value": "151 g"
         }
       ]
     },
@@ -172,7 +202,11 @@
         },
         {
           "key": "Operating System",
-          "value": "Google Android 4.4.4 (KitKat)"
+          "value": "Google Android 7.0 (Nougat)"
+        },
+        {
+          "key": "Software Extras",
+          "value": "Voice Command\n, Navigation software"
         }
       ]
     },
@@ -181,11 +215,11 @@
       "items": [
         {
           "key": "CPU Clock",
-          "value": "1300 MHz"
+          "value": "1250 MHz"
         },
         {
           "key": "CPU",
-          "value": "MediaTek MT6582, 2013, 32 bit, quad-core, 32 Kbyte I-Cache, 32 Kbyte D-Cache, 512 Kbyte L2, 28 nm, ARM Mali-400 GPU"
+          "value": "MediaTek MT6737, 2016, 64 bit, quad-core, 28 nm, ARM Mali-T720 GPU"
         }
       ]
     },
@@ -194,11 +228,11 @@
       "items": [
         {
           "key": "RAM Type",
-          "value": "mobile (LP) DDR2 SDRAM"
+          "value": "mobile (LP) DDR3 SDRAM"
         },
         {
           "key": "RAM Capacity",
-          "value": "1024 MiB RAM"
+          "value": "2048 MiB RAM"
         }
       ]
     },
@@ -211,11 +245,11 @@
         },
         {
           "key": "Non-volatile Memory Interface",
-          "value": "Yes"
+          "value": "eMMC 5.0"
         },
         {
           "key": "Non-volatile Memory Capacity",
-          "value": "15259 MiB non-volatile"
+          "value": "15258 MiB non-volatile"
         }
       ]
     },
@@ -240,7 +274,7 @@
         },
         {
           "key": "Horizontal Full Bezel Width",
-          "value": "7.74 mm"
+          "value": "10.04 mm"
         },
         {
           "key": "Display Area",
@@ -248,7 +282,7 @@
         },
         {
           "key": "Display Area Utilization",
-          "value": "67.9%"
+          "value": "65.9%"
         },
         {
           "key": "Pixel Size",
@@ -260,11 +294,7 @@
         },
         {
           "key": "Display Type",
-          "value": "Color AM-OLED display"
-        },
-        {
-          "key": "Display Subtype",
-          "value": "Super AM-OLED"
+          "value": "Color TN-TFT LCD display"
         },
         {
           "key": "Display Color Depth",
@@ -275,16 +305,24 @@
           "value": "16.8M"
         },
         {
+          "key": "Display Dynamic Range Depth",
+          "value": "8 bit/pixel"
+        },
+        {
           "key": "Display Illumination",
-          "value": "Self-illuminating"
+          "value": "LED"
+        },
+        {
+          "key": "Display Light Reflection Mode",
+          "value": "Yes"
         },
         {
           "key": "Display Subpixel Scheme",
-          "value": "RGBG PenTile Matrix (2 subpixels)"
+          "value": "RGB Matrix (3 subpixels)"
         },
         {
           "key": "Scratch Resistant Screen",
-          "value": "No"
+          "value": "Yes"
         }
       ]
     },
@@ -293,7 +331,11 @@
       "items": [
         {
           "key": "Graphical Controller",
-          "value": "ARM Mali-400MP2"
+          "value": "ARM Mali-T720MP1"
+        },
+        {
+          "key": "GPU Clock",
+          "value": "600 MHz"
         }
       ]
     },
@@ -320,7 +362,7 @@
       "items": [
         {
           "key": "Microphone(s)",
-          "value": "mono"
+          "value": "stereo"
         }
       ]
     },
@@ -342,15 +384,15 @@
       "items": [
         {
           "key": "Supported Cellular Bands",
-          "value": "GSM 900MHz (B8)\n, GSM 1800MHz (B3)\n, UMTS 2100MHz (Band I, IMT)\n, UMTS 850MHz (Band V, CLR) bands"
+          "value": "GSM 850MHz (B5)\n, GSM 900MHz (B8)\n, GSM 1800MHz (B3)\n, GSM 1900MHz (PCS, B2)\n, UMTS 2100MHz (Band I, IMT)\n, UMTS 1700/2100MHz (Band IV, AWS)\n, UMTS 850MHz (Band V, CLR)\n, UMTS 900MHz (Band VIII)\n, LTE 1900 MHz (Band 2, PCS)\n, LTE 1800 MHz (Band 3)\n, LTE 1700/2100 MHz (Band 4, AWS)\n, LTE 850 MHz (Band 5)\n, LTE 2600 MHz (Band 7)\n, LTE 700 MHz (Band 28) bands"
         },
         {
           "key": "Supported Cellular Data Links",
-          "value": "GPRS (Class unspecified)\n, EDGE (Class unspecified)\n, UMTS 384 kbps (W-CDMA)\n, HSUPA (Cat. unspecified)\n, HSUPA 5.76 Mbps (Cat. 6)\n, HSDPA (Cat. unspecified)\n, HSPA+ 21.1 Mbps (Cat. 18) data links"
+          "value": "GPRS (Class unspecified)\n, GPRS Class 10\n, EDGE (Class unspecified)\n, EDGE Multi-slot Class 10\n, UMTS 384 kbps (W-CDMA)\n, HSUPA (Cat. unspecified)\n, HSUPA 5.76 Mbps (Cat. 6)\n, HSDPA (Cat. unspecified)\n, HSPA+ 21.1 Mbps (Cat. 18)\n, DC-HSDPA 42.2 Mbps (Cat. 24)\n, LTE (Cat. unspecified)\n, LTE 100 Mbps / 50 Mbps (Cat. 3)\n, LTE 150 Mbps / 50 Mbps (Cat. 4) data links"
         },
         {
           "key": "SIM Card Slot",
-          "value": "Yes"
+          "value": "Nano-SIM (4FF)"
         },
         {
           "key": "Cellular Antenna",
@@ -361,12 +403,16 @@
           "value": "64-chord melody"
         },
         {
+          "key": "Hearing Aid Compatibility (HAC)",
+          "value": "T3"
+        },
+        {
           "key": "Complementary Phone Services",
-          "value": "Voice transmission\n, Voice speaker\n, Vibrating Alert\n, Speakerphone"
+          "value": "Voice transmission\n, Voice speaker\n, Vibrating Alert\n, Speakerphone\n, ANC\n, HD Voice\n, Voice over LTE (VoLTE)"
         },
         {
           "key": "Cellular Controller",
-          "value": "MediaTek MT6582"
+          "value": "MediaTek MT6737"
         }
       ]
     },
@@ -374,24 +420,8 @@
       "name": "Secondary Cellular Phone:",
       "items": [
         {
-          "key": "Dual Cellular Network Operation",
-          "value": "Dual standby"
-        },
-        {
           "key": "Sec. Supported Cellular Networks",
-          "value": "GSM 900MHz (B8)\n, GSM 1800MHz (B3)"
-        },
-        {
-          "key": "Sec. Supported Cellular Data Links",
-          "value": "GPRS (Class unspecified)\n, EDGE (Class unspecified)"
-        },
-        {
-          "key": "Sec. SIM Card Slot",
-          "value": "Yes"
-        },
-        {
-          "key": "Sec. Phone Controller IC",
-          "value": "MediaTek MT6582"
+          "value": "No"
         }
       ]
     },
@@ -429,11 +459,11 @@
         },
         {
           "key": "Bluetooth",
-          "value": "Bluetooth 4.0"
+          "value": "Bluetooth 4.2"
         },
         {
           "key": "Bluetooth profiles",
-          "value": "A2DP\n, AVRCP"
+          "value": "A2DP\n, AVRCP\n, DIP\n, HFP\n, HSP\n, PBA"
         },
         {
           "key": "Wireless LAN",
@@ -441,7 +471,7 @@
         },
         {
           "key": "Wireless Services",
-          "value": "Wi-Fi Direct\n, Wi-Fi Tethering"
+          "value": "Wi-Fi Tethering"
         }
       ]
     },
@@ -450,7 +480,7 @@
       "items": [
         {
           "key": "FM Radio Receiver",
-          "value": "FM radio (88-108 MHz)"
+          "value": "FM radio (76-108 MHz) with RDS"
         }
       ]
     },
@@ -467,11 +497,15 @@
         },
         {
           "key": "Complementary Satellite Services",
-          "value": "Assisted GPS\n, Geotagging\n, QuickGPS"
+          "value": "Simultaneous GPS (S-GPS)\n, Assisted GPS\n, Geotagging\n, QuickGPS"
+        },
+        {
+          "key": "Supported GLONASS protocol(s)",
+          "value": "L1OF"
         },
         {
           "key": "Navigation Controller",
-          "value": "MediaTek MT6582"
+          "value": "MediaTek MT6737"
         }
       ]
     },
@@ -484,15 +518,19 @@
         },
         {
           "key": "Camera Image Sensor",
-          "value": "BSI CMOS"
+          "value": "CMOS"
         },
         {
           "key": "Camera Resolution",
-          "value": "4000x3000 pixel"
+          "value": "3264x2448 pixel"
         },
         {
           "key": "Number of effective pixels",
-          "value": "12.0 MP camera"
+          "value": "8.0 MP camera"
+        },
+        {
+          "key": "Aperture (W)",
+          "value": "f/2.20"
         },
         {
           "key": "Zoom",
@@ -508,11 +546,11 @@
         },
         {
           "key": "Video Recording",
-          "value": "1920x1080 pixel"
+          "value": "1280x720 pixel"
         },
         {
           "key": "Recordable Video Formats",
-          "value": "3GP\n, AVI\n, MPEG4"
+          "value": "3GP\n, MPEG4"
         },
         {
           "key": "Flash",
@@ -520,7 +558,7 @@
         },
         {
           "key": "Camera Extra Functions",
-          "value": "Macro mode"
+          "value": "HDR photo\n, Red-eye effect reduction\n, Burst mode\n, Macro mode\n, Panorama Photo\n, Face detection\n, Smile detection\n, Face retouch"
         }
       ]
     },
@@ -577,11 +615,15 @@
         },
         {
           "key": "Secondary Camera Resolution",
-          "value": "3264x2448 pixel"
+          "value": "2560x1920 pixel"
         },
         {
           "key": "Secondary Camera Number of pixels",
-          "value": "8.0 MP sec. cam"
+          "value": "4.9 MP sec. cam"
+        },
+        {
+          "key": "Secondary Aperture (W)",
+          "value": "f/2.00"
         },
         {
           "key": "Secondary Recordable Image Formats",
@@ -593,7 +635,15 @@
         },
         {
           "key": "Secondary Recordable Video Formats",
-          "value": "3GP"
+          "value": "3GP\n, MPEG4"
+        },
+        {
+          "key": "Sec. Built-in Flash",
+          "value": "single LED"
+        },
+        {
+          "key": "Secondary Camera Extra Functions",
+          "value": "HDR photo\n, Burst mode\n, Face detection\n, Face retouch"
         }
       ]
     },
@@ -628,7 +678,7 @@
         },
         {
           "key": "Additional sensors",
-          "value": "Light intensity sensor\n, Proximity sensor"
+          "value": "Fingerprint sensor\n, Light intensity sensor\n, Proximity sensor"
         }
       ]
     },
@@ -637,7 +687,7 @@
       "items": [
         {
           "key": "Protection from solid materials",
-          "value": "Yes"
+          "value": "Non-standard protection"
         },
         {
           "key": "Protection from liquids",
@@ -650,15 +700,44 @@
       "items": [
         {
           "key": "Battery",
-          "value": "Lithium-ion polymer (LiPo)"
+          "value": "Lithium-ion"
+        },
+        {
+          "key": "Nominal Cell Voltage (1st cell)",
+          "value": "3.80 Volts"
         },
         {
           "key": "Nominal Cell Capacity (1st cell)",
-          "value": "3000 mAh cell"
+          "value": "2800 mAh cell"
+        },
+        {
+          "key": "Nominal Battery Voltage",
+          "value": "3.80 Volts"
         },
         {
           "key": "Nominal Battery Capacity",
-          "value": "3000 mAh battery"
+          "value": "2800 mAh battery"
+        },
+        {
+          "key": "Nominal Battery Energy",
+          "value": "10.64 Wh"
+        }
+      ]
+    },
+    {
+      "name": "Geographical Attributes:",
+      "items": [
+        {
+          "key": "Market Countries",
+          "value": "Argentina\n, Mexico"
+        },
+        {
+          "key": "Market Regions",
+          "value": "North America (NA)"
+        },
+        {
+          "key": "Mobile Operator",
+          "value": "AT&T Mexico Mobility\n TELCEL"
         }
       ]
     },
@@ -667,11 +746,11 @@
       "items": [
         {
           "key": "Data Integrity",
-          "value": "Preliminary"
+          "value": "Final"
         },
         {
           "key": "Added",
-          "value": "2015-03-01 20:01"
+          "value": "2018-02-02 11:45"
         }
       ]
     }

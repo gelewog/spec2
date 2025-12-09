@@ -98,7 +98,7 @@
  *                                   example: "Operating System"
  *                                 value:
  *                                   type: string
- *                                   example: "iOS 17"
+ *                                 example: "iOS 17"
  *       500:
  *         description: Scraping failed
  *         content:
@@ -120,11 +120,11 @@
  *               deviceId:
  *                 type: string
  *                 default: "7750"
- *                 description: Device identifier from phonedb.net
+ *               description: Device identifier from phonedb.net
  *               saveToDatabase:
  *                 type: boolean
  *                 default: false
- *                 description: Whether to save to database
+ *               description: Whether to save to database
  *             example:
  *               deviceId: "7750"
  *               saveToDatabase: true
@@ -165,7 +165,129 @@ import * as cheerio from 'cheerio';
 import axios from 'axios';
 import * as fs from 'fs';
 import * as path from 'path';
-import { devicesPrisma, websitePrisma, deviceIdToUUID, createDeviceWithId, deviceFeaturesDB, deviceSpecificationsDB } from '@/lib/database';
+import { pool, deviceIdToUUID, createDeviceWithId, deviceFeaturesDB, nameMappingDB } from '@/lib/database';
+import { logDeviceScraped, logDeviceScrapingFailed } from '@/lib/scraping-logs';
+
+// Import image scraper for gallery downloading
+class ImageScraper {
+  private baseUrl = 'https://phonedb.net';
+
+  async downloadGalleryImages(deviceId: string, galleryImages: Array<{src: string, alt: string}>) {
+    const result = {
+      success: true,
+      downloaded: 0,
+      skipped: 0,
+      failed: 0,
+      total: galleryImages.length,
+      errors: [] as Array<{url: string, error: string}>
+    };
+
+    const galleryDir = path.join(process.cwd(), 'public', 'img', 'gallery');
+
+    // Ensure gallery directory exists
+    if (!fs.existsSync(galleryDir)) {
+      fs.mkdirSync(galleryDir, { recursive: true });
+    }
+
+    // Download gallery images (big images)
+    for (const image of galleryImages) {
+      try {
+        // Convert to big image URL
+        const bigSrc = image.src.replace('/gallery/', '/gallery/big/');
+        const fullSrc = bigSrc.startsWith('http') ? bigSrc : `${this.baseUrl}/${bigSrc}`;
+        const filename = path.basename(bigSrc);
+        const savePath = path.join(galleryDir, filename);
+
+        // Check if file already exists
+        if (fs.existsSync(savePath)) {
+          console.log(`Gallery image already exists, skipping: ${filename}`);
+          result.skipped++;
+          continue;
+        }
+
+        console.log(`Downloading gallery image: ${filename} from ${fullSrc}`);
+        await this.downloadImage(fullSrc, savePath);
+
+        result.downloaded++;
+        console.log(`Downloaded gallery image ${result.downloaded}/${result.total}: ${filename}`);
+      } catch (error) {
+        const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+        console.warn(`Failed to download gallery image:`, errorMsg);
+        result.failed++;
+        result.errors.push({
+          url: image.src,
+          error: errorMsg
+        });
+      }
+    }
+
+    result.success = result.failed === 0;
+    return result;
+  }
+
+  async downloadMainImage(deviceId: string, mainImageUrl: string): Promise<{success: boolean, error?: string, skipped?: boolean}> {
+    const result = { success: true, error: undefined as string | undefined, skipped: false };
+
+    try {
+      const imagesDir = path.join(process.cwd(), 'public', 'img');
+
+      // Ensure images directory exists
+      if (!fs.existsSync(imagesDir)) {
+        fs.mkdirSync(imagesDir, { recursive: true });
+      }
+
+      // Use original filename from URL
+      const originalFilename = path.basename(mainImageUrl);
+      const savePath = path.join(imagesDir, originalFilename);
+
+      // Check if file already exists
+      if (fs.existsSync(savePath)) {
+        console.log(`Main image already exists, skipping: ${originalFilename}`);
+        result.success = true;
+        result.skipped = true;
+        return result;
+      }
+
+      console.log(`Downloading main image: ${originalFilename} from ${mainImageUrl}`);
+      await this.downloadImage(mainImageUrl, savePath);
+
+      console.log(`Main image downloaded successfully: ${originalFilename}`);
+    } catch (error) {
+      const errorMsg = error instanceof Error ? error.message : 'Unknown error';
+      console.warn(`Failed to download main image:`, errorMsg);
+      result.success = false;
+      result.error = errorMsg;
+    }
+
+    return result;
+  }
+
+  private async downloadImage(imageUrl: string, savePath: string): Promise<void> {
+    try {
+      const fullUrl = imageUrl.startsWith('http') ? imageUrl : `${this.baseUrl}/${imageUrl}`;
+      const response = await axios.get(fullUrl, {
+        responseType: 'arraybuffer',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+          'Accept': 'image/webp,image/apng,image/*,*/*;q=0.8',
+          'Referer': 'https://phonedb.net/index.php'
+        },
+        timeout: 30000,
+        httpsAgent: new (require('https').Agent)({
+          rejectUnauthorized: false
+        })
+      });
+
+      fs.writeFileSync(savePath, Buffer.from(response.data));
+      console.log(`Successfully downloaded image: ${savePath}`);
+    } catch (error) {
+      console.error(`Failed to download ${imageUrl}:`, error);
+      throw error;
+    }
+  }
+}
+
+
 
 interface DeviceData {
   device_name: string;
@@ -178,6 +300,10 @@ interface DeviceData {
     alt: string;
     title: string;
   }>;
+  gallery: Array<{
+    src: string;
+    alt: string;
+  }>;
   sections: Array<{
     name: string;
     items: Array<{
@@ -187,35 +313,76 @@ interface DeviceData {
   }>;
 }
 
-// Function to convert section name to table name
-function sectionNameToTableName(sectionName: string): string {
-  return sectionName
-    .toLowerCase()
-    .replace(/:/g, '') // Remove colons
-    .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
-    .trim();
+// Function to convert section name to table name using mapping database
+async function sectionNameToTableName(sectionName: string, deviceId?: string): Promise<string> {
+  try {
+    console.log(`🔍 DEBUG sectionNameToTableName called with: sectionName="${sectionName}", deviceId="${deviceId}"`);
+
+    // Apply the actual transformation: lowercase, remove colons and special chars, keep alphanumeric
+    const transformed = sectionName
+      .toLowerCase()
+      .replace(/:/g, '') // Remove colons
+      .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
+      .trim();
+
+    console.log(`📋 Section name mapping: "${sectionName}" → "${transformed}"`);
+
+    // Try to use the mapping database, but don't fail if it's not available
+    try {
+      const dbTransformed = await nameMappingDB.getTransformedName(
+        'table',
+        sectionName,
+        deviceId,
+        undefined, // sectionName not applicable for table mappings
+        () => transformed // Use our transformed name as fallback
+      );
+      console.log(`📋 DB mapping result: "${dbTransformed}"`);
+      return dbTransformed;
+    } catch (dbError) {
+      console.log(`⚠️ DB mapping failed, using direct transformation: "${transformed}"`);
+      return transformed;
+    }
+  } catch (error) {
+    console.error(`❌ Error in sectionNameToTableName:`, error);
+    // Emergency fallback
+    const emergency = sectionName.toLowerCase().replace(/[^a-z0-9]/g, '');
+    console.log(`🚨 Emergency fallback: "${emergency}"`);
+    return emergency;
+  }
 }
 
-// Function to transform scraped keys to exact database column names
-function transformKeyToDatabaseColumn(key: string): string {
-  // Special case mapping for known problematic keys
-  const specialMappings: Record<string, string> = {
-    'Data Integrity': 'DataIntegrity',
-    'Nominal Cell Capacity (1st cell)': 'NominalCellCapacity1stCell',
-    'Nominal Cell Voltage (1st cell)': 'NominalCellVoltage1stCell',
-    'Estimated Battery Life': 'EstimatedBatteryLife',
-    'Estimated Average Current': 'EstimatedAverageCurrent'
-  };
+// Function to transform scraped keys to exact database column names using mapping database
+async function transformKeyToDatabaseColumn(key: string, sectionName?: string, deviceId?: string): Promise<string> {
+  // Use the mapping database to get transformed name, fallback to default transformation
+  const transformed = await nameMappingDB.getTransformedName(
+    'column',
+    key,
+    deviceId,
+    sectionName,
+    (name: string) => {
+      // Special case mapping for known problematic keys
+      const specialMappings: Record<string, string> = {
+        'Data Integrity': 'DataIntegrity',
+        'Nominal Cell Capacity (1st cell)': 'NominalCellCapacity1stCell',
+        'Nominal Cell Voltage (1st cell)': 'NominalCellVoltage1stCell',
+        'Estimated Battery Life': 'EstimatedBatteryLife',
+        'Estimated Average Current': 'EstimatedAverageCurrent'
+      };
 
-  if (specialMappings[key]) {
-    return specialMappings[key];
-  }
+      if (specialMappings[name]) {
+        return specialMappings[name];
+      }
 
-  // Default transformation: remove all spaces and special characters
-  return key
-    .replace(/\s+/g, '') // Remove spaces
-    .replace(/\([^)]*\)/g, '') // Remove parenthetical content
-    .replace(/[^a-zA-Z0-9]/g, ''); // Keep only alphanumeric
+      // Default transformation: remove spaces and special characters, keep original case
+      return name
+        .replace(/\s+/g, '') // Remove spaces
+        .replace(/\([^)]*\)/g, '') // Remove parenthetical content
+        .replace(/[^a-zA-Z0-9]/g, ''); // Keep only alphanumeric (preserve case)
+    }
+  );
+
+  console.log(`🔄 Column mapping for section "${sectionName}": "${key}" → "${transformed}"`);
+  return transformed;
 }
 
 // Generic function to save data to any section table with UUID primary keys
@@ -243,7 +410,7 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
 
     for (const [key, value] of Object.entries(data)) {
       if (key !== 'deviceId') { // Don't transform deviceId, use UUID for id
-        const transformedKey = transformKeyToDatabaseColumn(key);
+        const transformedKey = await transformKeyToDatabaseColumn(key, tableName, deviceUuid);
         transformedData[transformedKey] = value;
         columnMappings[key] = transformedKey;
       }
@@ -412,6 +579,7 @@ class DeviceScraper {
       device_name: '',
       main_image: { src: '', alt: '' },
       features: [],
+      gallery: [],
       sections: []
     };
 
@@ -455,6 +623,25 @@ class DeviceScraper {
         title: img.attr('title') || ''
       });
     });
+
+    // Extract gallery images from table-like div structure
+    const galleryDiv = $('div[style*="display : table"][style*="margin : 0"][style*="padding : 1px"]');
+    if (galleryDiv.length > 0) {
+      galleryDiv.find('img').each((_, element) => {
+        const img = $(element);
+        const src = img.attr('src') || '';
+        const alt = img.attr('alt') || '';
+
+        // Only add gallery images (those with gallery in src path)
+        if (src.includes('gallery')) {
+          data.gallery.push({
+            src,
+            alt
+          });
+        }
+      });
+      console.log(`📸 Found ${data.gallery.length} gallery images`);
+    }
 
     // Extract sections
     let currentSection: { name: string; items: Array<{ key: string; value: string }> } | null = null;
@@ -503,6 +690,62 @@ class DeviceScraper {
     // Add the last section if it exists
     if (currentSection && currentSection.items.length > 0) {
       data.sections.push(currentSection);
+    }
+
+    // Extract "List of Additional Features" - find td with colspan="2" containing "List of Additional Features"
+    const additionalFeaturesRow = $('td[colspan="2"]').filter((_, el) => {
+      const text = $(el).text().trim();
+      return text.includes('List of Additional Features');
+    });
+
+    if (additionalFeaturesRow.length > 0) {
+      const textContent = additionalFeaturesRow.text().trim();
+      console.log('Found additional features:', `"${textContent}"`);
+
+      // Extract the value after the title and info icon
+      const strongText = additionalFeaturesRow.find('strong').first().text().trim();
+      const fullText = additionalFeaturesRow.text().trim();
+
+      // Remove the title and any info icon text to get the actual value
+      let featureValue = fullText.replace(strongText, '').trim();
+
+      // Remove any trailing info icon alt text if present
+      const infoIcon = additionalFeaturesRow.find('img[src*="info_gray.gif"]');
+      if (infoIcon.length > 0 && featureValue.endsWith(infoIcon.attr('alt') || '')) {
+        featureValue = featureValue.slice(0, -((infoIcon.attr('alt') || '').length)).trim();
+      }
+
+      // Additional cleaning: remove any remaining commas or separators at the beginning
+      featureValue = featureValue.replace(/^[,.\s]+/, '').trim();
+
+      if (featureValue) {
+        // Find or create "Introduction" section - search more flexibly
+        let introductionSection = data.sections.find(section =>
+          section.name.toLowerCase().includes('introduction') ||
+          section.name.toLowerCase() === 'introduction:' ||
+          section.name === 'Introduction:'
+        );
+
+        if (!introductionSection) {
+          // Create new Introduction section
+          introductionSection = {
+            name: 'Introduction:',
+            items: []
+          };
+          data.sections.push(introductionSection);
+          console.log(`📋 Created new Introduction section for additional features`);
+        } else {
+          console.log(`📋 Found existing section "${introductionSection.name}" for additional features`);
+        }
+
+        // Add the additional features to the Introduction section
+        introductionSection.items.push({
+          key: 'List of Additional Features',
+          value: featureValue
+        });
+
+        console.log(`✅ Added "List of Additional Features" to "${introductionSection.name}" section: "${featureValue}"`);
+      }
     }
 
     return data;
@@ -593,6 +836,54 @@ class DeviceScraper {
 
       console.log(`✅ Device ${cleanedName} saved with consistent ID: ${device.id} (from deviceId: ${deviceId})`);
 
+      // Save gallery images to database
+      console.log(`🔍 DEBUG: About to save ${deviceData.gallery?.length || 0} gallery images for device ${deviceId}`);
+      if (deviceData.gallery && deviceData.gallery.length > 0) {
+        try {
+          const galleryImages = deviceData.gallery.map(galleryItem => ({
+            device_id: parseInt(deviceId), // Use original deviceId as number for gallery table
+            src: galleryItem.src,
+            alt: galleryItem.alt
+          }));
+
+          // Insert gallery images using batch insert
+          const connection = await require('mysql2/promise').createConnection({
+            host: process.env.DB_HOST || 'localhost',
+            user: process.env.DB_USER || 'root',
+            password: process.env.DB_PASSWORD || '',
+            database: process.env.DB_NAME || 'spec2',
+            port: parseInt(process.env.DB_PORT || '3306'),
+          });
+
+          try {
+            // First, delete existing gallery images for this device
+            await connection.execute('DELETE FROM gallery WHERE device_id = ?', [parseInt(deviceId)]);
+
+            // Insert new gallery images
+            const values = galleryImages.map(img => [img.device_id, img.src, img.alt]);
+            const placeholders = values.map(() => '(?, ?, ?)').join(', ');
+
+            const sql = `
+              INSERT INTO gallery (device_id, src, alt)
+              VALUES ${placeholders}
+            `;
+
+            const flattenedValues = values.flat();
+            const [result] = await connection.execute(sql, flattenedValues);
+
+            const gallerySaved = (result as any).affectedRows || 0;
+            console.log(`✅ Saved ${gallerySaved} gallery images for device ${deviceId}`);
+          } finally {
+            await connection.end();
+          }
+        } catch (galleryError) {
+          console.error(`❌ Failed to save gallery images for device ${deviceId}:`, galleryError);
+          // Continue with other operations even if gallery saving fails
+        }
+      } else {
+        console.log(`⚠️ No gallery images to save for device ${deviceId}`);
+      }
+
       // Save features to database
       console.log(`🔍 DEBUG: About to save ${deviceData.features?.length || 0} features for deviceId: ${deterministicUuid}`);
       if (deviceData.features && deviceData.features.length > 0) {
@@ -619,9 +910,15 @@ class DeviceScraper {
       if (deviceData.sections && deviceData.sections.length > 0) {
         try {
           let totalSpecsSaved = 0;
-          for (const section of deviceData.sections as typeof deviceData.sections) {
-            if (section && section.items && section.items.length > 0) {
-              const tableName = sectionNameToTableName(section.name);
+          let sectionIndex = 0;
+          for (const section of deviceData.sections) {
+            sectionIndex++;
+            console.log(`🔍 Processing section ${sectionIndex}/${deviceData.sections.length}: "${section?.name || 'undefined'}"`);
+
+            if (section && section.name && section.items && section.items.length > 0) {
+              console.log(`📋 Section has ${section.items.length} items`);
+
+              const tableName = await sectionNameToTableName(section.name, deterministicUuid);
               console.log(`📋 Processing section "${section.name}" -> table "${tableName}" with ${section.items.length} items`);
 
               // Build data object for this section (consistent with devices table schema)
@@ -635,19 +932,29 @@ class DeviceScraper {
                 sectionData[item.key] = item.value;
               }
 
+              console.log(`📋 Section data keys:`, Object.keys(sectionData));
+
               try {
                 const saved = await saveToSectionTable(tableName, sectionData);
                 if (saved) {
-                  const itemsCount = section.items && section.items.length ? section.items.length : 0;
+                  const itemsCount = section.items.length;
                   totalSpecsSaved += itemsCount;
                   console.log(`✅ Saved ${itemsCount} specs to ${tableName}`);
+                } else {
+                  console.log(`❌ Failed to save to table ${tableName}`);
                 }
               } catch (sectionError) {
                 console.error(`❌ Failed to save section "${section.name}" to table "${tableName}":`, sectionError);
                 // Continue with other sections
               }
             } else {
-              console.log(`⚠️ Section "${section.name}" has no items - skipping`);
+              console.log(`⚠️ Section ${sectionIndex} invalid:`, {
+                hasSection: !!section,
+                hasName: !!(section && section.name),
+                hasItems: !!(section && section.items),
+                itemsLength: section && section.items ? section.items.length : 0,
+                sectionName: section?.name || 'undefined'
+              });
             }
           }
           console.log(`🎯 Total specifications saved to section tables: ${totalSpecsSaved}`);
@@ -671,88 +978,155 @@ export async function GET(request: Request) {
   try {
     const { searchParams } = new URL(request.url);
     const deviceId = searchParams.get('deviceId') || '7750';
-    const saveToDatabase = searchParams.get('saveToDatabase') === 'true';
+    const saveToDatabase = searchParams.get('saveToDatabase') !== 'false'; // Default to true, only false if explicitly set to 'false'
+    const downloadGallery = searchParams.get('gallery') === 'true'; // New parameter to download gallery images
+    const downloadMainImage = searchParams.get('mainImage') === 'true'; // New parameter to download main image
 
-    console.log(`Starting device scraping for device ID: ${deviceId}, saveToDatabase: ${saveToDatabase}`);
+    console.log(`Calling scraper for device: ${deviceId}, saveToDatabase: ${saveToDatabase}, downloadGallery: ${downloadGallery}, downloadMainImage: ${downloadMainImage}`);
 
     const scraper = new DeviceScraper();
+    const imageScraper = new ImageScraper();
 
-    // Scrape device data
-    const deviceData = await scraper.scrapeDevice(deviceId);
-    console.log(`Scraped device: ${deviceData.device_name}`);
+    // Track scraping time and log attempt
+    const scrapeStartTime = Date.now();
+    let deviceData;
 
-    let savedToDatabase = false;
-    let savedToFiles = false;
-
-    // Save based on parameter
-    if (saveToDatabase) {
-      const savedDevice = await scraper.saveToDatabase(deviceData, deviceId);
-      savedToDatabase = true;
-      console.log(`Saved device ${deviceData.device_name} to database (ID: ${savedDevice.id})`);
-    } else {
-      await scraper.saveToFiles(deviceData);
-      savedToFiles = true;
-      console.log(`Saved device ${deviceData.device_name} to files`);
-    }
-
-    // Log activity
     try {
-      await websitePrisma.activity.create({
-        data: {
-          type: 'device_scraper',
-          description: `Successfully scraped device specifications: ${deviceData.device_name}`,
-          userName: 'System',
-          metadata: {
-            deviceId,
-            deviceName: deviceData.device_name,
-            featuresCount: deviceData.features.length,
-            sectionsCount: deviceData.sections.length,
-            savedToDatabase,
-            savedToFiles
-          }
+      deviceData = await scraper.scrapeDevice(deviceId);
+      console.log(`Scraped device: ${deviceData.device_name}`);
+    } catch (scrapingError) {
+      // Log scraping failure
+      await logDeviceScrapingFailed(
+        'Single Device API (Manual Test)',
+        parseInt(deviceId),
+        `Device ${deviceId}`,
+        scrapingError instanceof Error ? scrapingError.message : 'Unknown scraping error',
+        saveToDatabase,
+        {
+          endpoint: 'GET /api/scraper/devices',
+          saveToDatabase
         }
-      });
-    } catch (logError) {
-      console.warn('Failed to log activity:', logError);
+      );
+      throw scrapingError;
     }
+
+    // Download main image if requested
+    let mainImageDownloadResult = null;
+    if (downloadMainImage && deviceData.main_image && deviceData.main_image.src) {
+      console.log(`Downloading main image for device ${deviceId}`);
+      try {
+        mainImageDownloadResult = await imageScraper.downloadMainImage(deviceId, deviceData.main_image.src);
+        console.log(`Main image download completed: ${mainImageDownloadResult.success ? 'Success' : 'Failed'}`);
+      } catch (mainImageError) {
+        console.warn(`Failed to download main image:`, mainImageError);
+      }
+    }
+
+    // Download gallery images if requested
+    let galleryDownloadResult = null;
+    if (downloadGallery && deviceData.gallery && deviceData.gallery.length > 0) {
+      console.log(`Downloading ${deviceData.gallery.length} gallery images for device ${deviceId}`);
+      try {
+        galleryDownloadResult = await imageScraper.downloadGalleryImages(deviceId, deviceData.gallery);
+        console.log(`Gallery download completed: ${galleryDownloadResult.downloaded} downloaded, ${galleryDownloadResult.failed} failed`);
+      } catch (galleryError) {
+        console.warn(`Failed to download gallery images:`, galleryError);
+      }
+    }
+
+    // Always save to database (remove file saving functionality)
+    console.log('Saving to database...');
+
+    const device = await scraper.saveToDatabase(deviceData, deviceId);
+
+    // Calculate duration and log success
+    const scrapeDuration = Date.now() - scrapeStartTime;
+    await logDeviceScraped(
+      'Single Device API (Manual Test)',
+      parseInt(deviceId),
+      deviceData.device_name,
+      scrapeDuration,
+      true,
+      {
+        endpoint: 'GET /api/scraper/devices',
+        saveToDatabase: true,
+        downloadGallery,
+        galleryImagesDownloaded: galleryDownloadResult?.downloaded || 0,
+        featuresCount: deviceData.features?.length || 0,
+        sectionsCount: deviceData.sections?.length || 0,
+        databaseId: device.id
+      }
+    );
+
+    // Transform gallery URLs to big image paths for response
+    const transformedGallery = deviceData.gallery?.map(img => ({
+      src: img.src.replace('/gallery/', '/gallery/big/'),
+      alt: img.alt
+    })) || [];
 
     return NextResponse.json({
       success: true,
-      message: `Device specifications scraping completed successfully${savedToDatabase ? ' and saved to database' : ' and saved to files'}`,
+      message: `Device ${deviceData.device_name} scraped and saved to database${downloadMainImage ? (mainImageDownloadResult?.success ? ', main image downloaded' : ', main image download failed') : ''}${downloadGallery ? `, gallery images downloaded: ${galleryDownloadResult?.downloaded || 0}` : ''}`,
       data: {
-        deviceId,
-        deviceName: deviceData.device_name,
-        featuresCount: deviceData.features.length,
-        sectionsCount: deviceData.sections.length,
-        mainImage: deviceData.main_image,
-        savedToDatabase,
-        savedToFiles,
-        features: deviceData.features.slice(0, 5), // Preview first 5 features
-        sections: deviceData.sections.map(section => ({
-          name: section.name,
-          itemsCount: section.items.length,
-          preview: section.items.slice(0, 3) // Preview first 3 items
-        }))
+        id: device.id,
+        deviceId: parseInt(device.deviceId),
+        name: device.name,
+        deviceName: device.name,
+        status: "database",
+        brand: device.brand,
+        model: device.model,
+        featuresCount: deviceData.features?.length || 0,
+        sectionsCount: deviceData.sections?.length || 0,
+        galleryCount: deviceData.gallery?.length || 0,
+        mainImageDownloaded: mainImageDownloadResult ? {
+          success: mainImageDownloadResult.success,
+          skipped: mainImageDownloadResult.skipped,
+          error: mainImageDownloadResult.error
+        } : null,
+        galleryDownloaded: galleryDownloadResult ? {
+          total: galleryDownloadResult.total,
+          downloaded: galleryDownloadResult.downloaded,
+          skipped: galleryDownloadResult.skipped,
+          failed: galleryDownloadResult.failed,
+          errors: galleryDownloadResult.errors
+        } : null,
+        savedToDatabase: true,
+        savedToFiles: false,
+        mainImage: deviceData.main_image || { src: device.imageUrl, alt: device.name },
+        features: deviceData.features || [],
+        sections: deviceData.sections ? await Promise.all(deviceData.sections.map(async section => {
+          // Apply the transformation directly to section.name
+          const transformedName = section.name
+            .toLowerCase()
+            .replace(/:/g, '') // Remove colons
+            .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
+            .trim();
+
+          return {
+            name: transformedName,
+            itemsCount: section.items ? section.items.length : 0,
+            preview: section.items ? await Promise.all(section.items.map(async item => {
+              let columnName: string;
+              try {
+                columnName = await transformKeyToDatabaseColumn(item.key, section.name, device.id);
+              } catch (error) {
+                console.warn(`⚠️ Failed to transform column name "${item.key}", using original:`, error);
+                columnName = item.key; // Fallback to original key if transformation fails
+              }
+              return {
+                key: columnName, // Transform to match database column name
+                value: item.value
+              };
+            })) : []
+          };
+        })) : [],
+        gallery: transformedGallery,
+        createdAt: device.createdAt
       }
     });
 
   } catch (error: any) {
     console.error('Device scraper error:', error);
-
-    // Log error activity
-    try {
-      await websitePrisma.activity.create({
-        data: {
-          type: 'device_scraper',
-          description: `Device scraping failed: ${error.message}`,
-          userName: 'System',
-          metadata: { error: error.message }
-        }
-      });
-    } catch (logError) {
-      console.warn('Failed to log error activity:', logError);
-    }
-
     return NextResponse.json(
       {
         success: false,
@@ -765,9 +1139,14 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  let deviceId: string | undefined;
+  let saveToDatabase = false;
+
   try {
     const body = await request.json();
-    const { deviceId, saveToDatabase = false } = body;
+    const params = body;
+    deviceId = params.deviceId;
+    saveToDatabase = params.saveToDatabase || false;
 
     console.log(`Starting device scraping for device ID: ${deviceId}, saveToDatabase: ${saveToDatabase}`);
 
@@ -791,22 +1170,23 @@ export async function POST(request: Request) {
       console.log(`Saved device ${deviceData.device_name} to files`);
     }
 
-    // Log activity
-    await websitePrisma.activity.create({
-      data: {
-        type: 'device_scraper',
-        description: `Successfully scraped device specifications: ${deviceData.device_name}`,
-        userName: 'System',
-        metadata: {
-          deviceId: deviceId || '7750',
-          deviceName: deviceData.device_name,
+    // Log success
+    if (savedToDatabase) {
+      await logDeviceScraped(
+        'Single Device API (POST)',
+        parseInt(deviceId || '7750'),
+        deviceData.device_name,
+        undefined, // duration not tracked for POST
+        savedToDatabase,
+        {
+          endpoint: 'POST /api/scraper/devices',
           featuresCount: deviceData.features.length,
           sectionsCount: deviceData.sections.length,
           savedToDatabase,
           savedToFiles
         }
-      }
-    });
+      );
+    }
 
     return NextResponse.json({
       success: true,
@@ -824,14 +1204,18 @@ export async function POST(request: Request) {
   } catch (error: any) {
     console.error('Device scraper POST error:', error);
 
-    await websitePrisma.activity.create({
-      data: {
-        type: 'device_scraper',
-        description: `Device scraping failed: ${error.message}`,
-        userName: 'System',
-        metadata: { error: error.message }
+    // Log scraping failure
+    await logDeviceScrapingFailed(
+      'Single Device API (POST)',
+      parseInt(deviceId || '7750'),
+      `Device ${deviceId || '7750'}`,
+      error.message || 'Unknown error',
+      saveToDatabase || false,
+      {
+        endpoint: 'POST /api/scraper/devices',
+        error: error.message
       }
-    });
+    );
 
     return NextResponse.json(
       { success: false, error: error.message },

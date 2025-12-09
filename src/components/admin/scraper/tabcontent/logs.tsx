@@ -18,15 +18,15 @@ import { toast } from 'react-toastify';
 
 interface ScrapingLog {
   id: number;
-  timestamp: string;
+  time: string; // Changed from timestamp to time
   level: 'info' | 'warning' | 'error' | 'success';
   message: string;
-  source?: string;
-  deviceId?: number;
-  deviceName?: string;
-  statusCode?: number;
+  source: string;
+  type: 'devices' | 'news' | 'images' | 'glossary'; // Added type field
   duration?: number;
-  details?: any;
+  action?: any; // Changed from details to action
+  item_id?: number; // Changed from deviceId to item_id
+  item_name?: string; // Changed from deviceName to item_name
 }
 
 interface LogsTabContentProps {
@@ -41,6 +41,7 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
   const [searchTerm, setSearchTerm] = useState('');
   const [levelFilter, setLevelFilter] = useState<string>('all');
   const [dateFilter, setDateFilter] = useState<string>('7d');
+  const [typeFilter, setTypeFilter] = useState<string>('all');
   const [currentPage, setCurrentPage] = useState(1);
   const [isClearingLogs, setIsClearingLogs] = useState(false);
   const [selectedLog, setSelectedLog] = useState<ScrapingLog | null>(null);
@@ -48,140 +49,67 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
 
   const logsPerPage = 50;
 
-  // Mock data for demonstration
-  const mockLogs: ScrapingLog[] = [
-    {
-      id: 1,
-      timestamp: '2025-11-19T15:00:00Z',
-      level: 'success',
-      message: 'Successfully scraped device Samsung Galaxy S24',
-      source: 'PhoneDB.net',
-      deviceId: 12345,
-      deviceName: 'Samsung Galaxy S24',
-      duration: 1200
-    },
-    {
-      id: 2,
-      timestamp: '2025-11-19T14:58:00Z',
-      level: 'success',
-      message: 'Successfully scraped device iPhone 15 Pro',
-      source: 'Apple Devices',
-      deviceId: 12344,
-      deviceName: 'iPhone 15 Pro',
-      duration: 890
-    },
-    {
-      id: 3,
-      timestamp: '2025-11-19T14:56:00Z',
-      level: 'error',
-      message: 'Failed to scrape device: Connection timeout',
-      source: 'GSMArena API',
-      deviceId: 12343,
-      deviceName: 'Google Pixel 8',
-      duration: 30000,
-      details: {
-        error: 'ETIMEDOUT',
-        retries: 3
+  // Load logs data from API
+  const loadLogs = async () => {
+    try {
+      setIsLoading(true);
+      console.log('Loading scraping logs...');
+
+      // Add timeout to prevent infinite loading
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 10000); // 10 second timeout
+
+      const response = await fetch('/api/admin/scraping-logs', {
+        signal: controller.signal,
+        headers: {
+          'Content-Type': 'application/json',
+        },
+      });
+
+      clearTimeout(timeoutId);
+
+      console.log('API Response status:', response.status);
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
-    },
-    {
-      id: 4,
-      timestamp: '2025-11-19T14:55:00Z',
-      level: 'warning',
-      message: 'Rate limit exceeded, waiting 5 minutes',
-      source: 'Sony Mobile Devices',
-      details: {
-        retryAfter: 300,
-        currentUsage: 95
+
+      const result = await response.json();
+      console.log('API Response data:', result);
+
+      if (result.success && result.data) {
+        setLogs(result.data);
+        setFilteredLogs(result.data);
+        console.log(`Loaded ${result.data.length} logs successfully`);
+      } else {
+        throw new Error(result.error || 'Invalid response format');
       }
-    },
-    {
-      id: 5,
-      timestamp: '2025-11-19T14:54:00Z',
-      level: 'info',
-      message: 'Started scraping batch of 10 devices',
-      source: 'PhoneDB.net',
-      details: {
-        batchSize: 10,
-        deviceIds: [12340, 12341, 12342, 12343, 12344, 12345, 12346, 12347, 12348, 12349]
+    } catch (error: any) {
+      console.error('Error loading logs:', error);
+
+      // Handle different error types
+      if (error.name === 'AbortError') {
+        toast.error('API request timeout - please try again');
+      } else if (error.message.includes('fetch')) {
+        toast.error('Network error - cannot connect to server');
+      } else {
+        toast.error('Failed to load scraping logs: ' + error.message);
       }
-    },
-    {
-      id: 6,
-      timestamp: '2025-11-19T14:50:00Z',
-      level: 'success',
-      message: 'Database sync completed, 150 devices updated',
-      source: 'System',
-      details: {
-        updatedCount: 150,
-        insertedCount: 0,
-        failedCount: 0
-      }
-    },
-    {
-      id: 7,
-      timestamp: '2025-11-19T14:45:00Z',
-      level: 'error',
-      message: 'SSL certificate validation failed',
-      source: 'Samsung Devices',
-      details: {
-        error: 'CERT_EXPIRED',
-        url: 'https://www.samsung.com/devices'
-      }
-    },
-    {
-      id: 8,
-      timestamp: '2025-11-19T14:40:00Z',
-      level: 'success',
-      message: 'Successfully scraped device OnePlus 11',
-      source: 'OnePlus Devices',
-      deviceId: 12339,
-      deviceName: 'OnePlus 11',
-      duration: 1500
-    },
-    {
-      id: 9,
-      timestamp: '2025-11-19T14:35:00Z',
-      level: 'warning',
-      message: 'High response time detected: 5000ms',
-      source: 'PhoneDB.net',
-      deviceId: 12338,
-      deviceName: 'Xiaomi 13 Pro',
-      duration: 5000
-    },
-    {
-      id: 10,
-      timestamp: '2025-11-19T14:30:00Z',
-      level: 'info',
-      message: 'Auto-refresh triggered',
-      source: 'System',
-      details: {
-        intervalSeconds: 30,
-        sourcesChecked: 5
-      }
+
+      // Set empty data on error to show "no data" state
+      setLogs([]);
+      setFilteredLogs([]);
+    } finally {
+      setIsLoading(false);
     }
-  ];
+  };
 
   // Load logs data
   useEffect(() => {
-    const loadLogs = async () => {
-      try {
-        // Simulate API call
-        await new Promise(resolve => setTimeout(resolve, 1000));
-        setLogs(mockLogs);
-        setFilteredLogs(mockLogs);
-      } catch (error) {
-        console.error('Error loading logs:', error);
-        toast.error('Failed to load scraping logs');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
     loadLogs();
   }, []);
 
-  // Filter logs based on search term, level, and date
+  // Filter logs based on search term, level, type, and date
   useEffect(() => {
     let filtered = logs;
 
@@ -190,13 +118,18 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
       filtered = filtered.filter(log =>
         log.message.toLowerCase().includes(searchTerm.toLowerCase()) ||
         log.source?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        log.deviceName?.toLowerCase().includes(searchTerm.toLowerCase())
+        log.item_name?.toLowerCase().includes(searchTerm.toLowerCase())
       );
     }
 
     // Level filter
     if (levelFilter !== 'all') {
       filtered = filtered.filter(log => log.level === levelFilter);
+    }
+
+    // Type filter
+    if (typeFilter !== 'all') {
+      filtered = filtered.filter(log => log.type === typeFilter);
     }
 
     // Date filter
@@ -221,12 +154,12 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
     }
 
     if (dateFilter !== 'all') {
-      filtered = filtered.filter(log => new Date(log.timestamp) >= filterDate);
+      filtered = filtered.filter(log => new Date(log.time) >= filterDate);
     }
 
     setFilteredLogs(filtered);
     setCurrentPage(1); // Reset to first page when filtering
-  }, [logs, searchTerm, levelFilter, dateFilter]);
+  }, [logs, searchTerm, levelFilter, typeFilter, dateFilter]);
 
   // Pagination logic
   const indexOfLastLog = currentPage * logsPerPage;
@@ -258,14 +191,15 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
   // Handle export logs
   const handleExportLogs = () => {
     const csvContent = [
-      ['Timestamp', 'Level', 'Message', 'Source', 'Device ID', 'Device Name', 'Duration (ms)'].join(','),
+      ['Time', 'Level', 'Type', 'Source', 'Item ID', 'Item Name', 'Message', 'Duration (ms)'].join(','),
       ...filteredLogs.map(log => [
-        new Date(log.timestamp).toLocaleString(),
+        new Date(log.time).toLocaleString(),
         log.level.toUpperCase(),
-        `"${log.message}"`,
+        log.type,
         log.source || '',
-        log.deviceId || '',
-        log.deviceName || '',
+        log.item_id || '',
+        `"${log.item_name || ''}"`,
+        `"${log.message}"`,
         log.duration || ''
       ].join(','))
     ].join('\n');
@@ -373,6 +307,20 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
             </SelectContent>
           </Select>
 
+          {/* Type Filter */}
+          <Select value={typeFilter} onValueChange={setTypeFilter}>
+            <SelectTrigger className="w-32">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Types</SelectItem>
+              <SelectItem value="devices">Devices</SelectItem>
+              <SelectItem value="news">News</SelectItem>
+              <SelectItem value="images">Images</SelectItem>
+              <SelectItem value="glossary">Glossary</SelectItem>
+            </SelectContent>
+          </Select>
+
           {/* Date Filter */}
           <Select value={dateFilter} onValueChange={setDateFilter}>
             <SelectTrigger className="w-32">
@@ -424,9 +372,10 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                 <TableRow className="bg-gray-100 dark:bg-gray-800">
                   <TableHead className="text-xs">Time</TableHead>
                   <TableHead className="text-xs">Level</TableHead>
+                  <TableHead className="text-xs">Type</TableHead>
                   <TableHead className="text-xs">Source</TableHead>
                   <TableHead className="text-xs">Message</TableHead>
-                  <TableHead className="text-xs">Device</TableHead>
+                  <TableHead className="text-xs">Item</TableHead>
                   <TableHead className="text-xs">Duration</TableHead>
                   <TableHead className="text-xs text-right">Actions</TableHead>
                 </TableRow>
@@ -447,7 +396,7 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                     return (
                       <TableRow key={log.id} className="text-xs hover:bg-muted/50">
                         <TableCell className="font-mono text-gray-500">
-                          {new Date(log.timestamp).toLocaleString()}
+                          {new Date(log.time).toLocaleString()}
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
@@ -456,11 +405,14 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {log.source && (
-                            <Badge variant="outline" className="text-xs">
-                              {log.source}
-                            </Badge>
-                          )}
+                          <Badge variant="outline" className="text-xs font-medium">
+                            {log.type}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="secondary" className="text-xs">
+                            {log.source}
+                          </Badge>
                         </TableCell>
                         <TableCell className="max-w-xs">
                           <div className="truncate" title={log.message}>
@@ -468,11 +420,11 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                           </div>
                         </TableCell>
                         <TableCell>
-                          {log.deviceName && (
+                          {log.item_name && (
                             <div className="flex flex-col">
-                              <span className="text-xs font-medium">{log.deviceName}</span>
-                              {log.deviceId && (
-                                <span className="text-xs text-gray-500">ID: {log.deviceId}</span>
+                              <span className="text-xs font-medium">{log.item_name}</span>
+                              {log.item_id && (
+                                <span className="text-xs text-gray-500">ID: {log.item_id}</span>
                               )}
                             </div>
                           )}
@@ -485,7 +437,7 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                           )}
                         </TableCell>
                         <TableCell className="text-right">
-                          {log.details && (
+                          {log.action && (
                             <Button
                               variant="ghost"
                               size="sm"
@@ -553,22 +505,23 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
 
               <div className="space-y-3">
                 <div>
-                  <span className="font-medium">Timestamp:</span> {formatTimestamp(selectedLog.timestamp)}
+                  <span className="font-medium">Time:</span> {formatTimestamp(selectedLog.time)}
                 </div>
                 <div>
                   <span className="font-medium">Level:</span> {getLogLevelInfo(selectedLog.level).badge}
                 </div>
                 <div>
+                  <span className="font-medium">Type:</span> <Badge variant="outline" className="ml-2">{selectedLog.type}</Badge>
+                </div>
+                <div>
                   <span className="font-medium">Message:</span> {selectedLog.message}
                 </div>
-                {selectedLog.source && (
+                <div>
+                  <span className="font-medium">Source:</span> <Badge variant="secondary" className="ml-2">{selectedLog.source}</Badge>
+                </div>
+                {selectedLog.item_name && (
                   <div>
-                    <span className="font-medium">Source:</span> {selectedLog.source}
-                  </div>
-                )}
-                {selectedLog.deviceName && (
-                  <div>
-                    <span className="font-medium">Device:</span> {selectedLog.deviceName} {selectedLog.deviceId ? `(ID: ${selectedLog.deviceId})` : ''}
+                    <span className="font-medium">Item:</span> {selectedLog.item_name} {selectedLog.item_id ? `(ID: ${selectedLog.item_id})` : ''}
                   </div>
                 )}
                 {selectedLog.duration && (
@@ -576,11 +529,11 @@ export default function LogsTabContent({ isDark }: LogsTabContentProps) {
                     <span className="font-medium">Duration:</span> {selectedLog.duration}ms
                   </div>
                 )}
-                {selectedLog.details && (
+                {selectedLog.action && (
                   <div>
-                    <span className="font-medium">Details:</span>
-                    <pre className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded text-sm overflow-x-auto">
-                      {JSON.stringify(selectedLog.details, null, 2)}
+                    <span className="font-medium">Action Result:</span>
+                    <pre className="mt-2 p-3 bg-gray-100 dark:bg-gray-700 rounded text-sm overflow-x-auto max-h-32 overflow-y-auto">
+                      {JSON.stringify(selectedLog.action, null, 2)}
                     </pre>
                   </div>
                 )}

@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
-import { devicesPrisma } from '@/lib/database';
+import { devicesDB } from '@/lib/database';
 
 export async function GET(
   request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const deviceId = params.id;
+    const { id: deviceId } = await params;
 
     if (!deviceId) {
       return NextResponse.json(
@@ -16,9 +16,7 @@ export async function GET(
     }
 
     // Fetch device from database
-    const device = await devicesPrisma.device.findUnique({
-      where: { id: deviceId },
-    });
+    const device = await devicesDB.findDeviceById(deviceId);
 
     if (!device) {
       return NextResponse.json(

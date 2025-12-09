@@ -1,10 +1,15 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useTheme } from '@/lib/theme-context';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { Progress } from '@/components/ui/progress';
+
+// Import scraper components
+import QuickScrapingActionsSection from '@/components/admin/scraper/tabcontent/dashboard/QuickScrapingActionsSection';
+import RecentActivitySection from '@/components/admin/scraper/tabcontent/dashboard/RecentActivitySection';
 import {
   Smartphone,
   Building2,
@@ -29,8 +34,337 @@ import {
   Zap,
   BarChart3,
   PieChart,
-  LineChart
+  LineChart,
+  RefreshCw
 } from 'lucide-react';
+
+// Scraper Status Monitor Interface
+interface ScraperStatusData {
+  success: boolean;
+  isActive: boolean;
+  status: 'idle' | 'running' | 'complete' | 'error';
+  sessionId: string | null;
+  currentDeviceId: string | null;
+  nextDeviceId: string | null;
+  startTime: string | null;
+  endTime: string | null;
+  currentUrl: string | null;
+  progress: number;
+  processedCount: number;
+  totalDevices: number;
+  successfulScrapes: number;
+  failedScrapes: number;
+  totalDatabaseDevices: number;
+  lastScrapedDeviceId: string | null;
+  estimatedEndTime: string | null;
+  averageProcessingTime: number;
+  processingSpeed: number;
+  latestDeviceData: any;
+}
+
+function ScraperStatusMonitor() {
+  const [data, setData] = useState<ScraperStatusData | null>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [lastUpdate, setLastUpdate] = useState<Date | null>(null);
+  const [changeDetected, setChangeDetected] = useState(false);
+  const [isPolling, setIsPolling] = useState(true);
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
+  const previousDataRef = useRef<string>('');
+
+  const fetchData = useCallback(async () => {
+    try {
+      setError(null);
+      const response = await fetch('/api/scraper/status');
+
+      if (!response.ok) {
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+      }
+
+      const result = await response.json();
+
+      // Check if the response indicates success (either success: true or no success property but valid data)
+      if (result.success === false) {
+        throw new Error(result.error || result.message || 'Failed to fetch scraper status');
+      }
+
+      const currentDataString = JSON.stringify(result);
+
+      // Check if data has changed
+      if (previousDataRef.current && previousDataRef.current !== currentDataString && previousDataRef.current !== '{}') {
+        setChangeDetected(true);
+        // Clear change detection after 3 seconds
+        setTimeout(() => setChangeDetected(false), 3000);
+      }
+
+      // Update previous data
+      previousDataRef.current = currentDataString;
+
+      setData(result);
+      setLastUpdate(new Date());
+    } catch (err: any) {
+      const errorMessage = err.message || 'Unknown error occurred';
+      setError(errorMessage);
+      console.error('Error fetching scraper status:', err);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  // Auto-refresh every 5 seconds
+  useEffect(() => {
+    fetchData(); // Initial fetch
+
+    if (isPolling) {
+      intervalRef.current = setInterval(fetchData, 5000);
+    } else {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+        intervalRef.current = null;
+      }
+    }
+
+    return () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+    };
+  }, [fetchData, isPolling]);
+
+  const handleTogglePolling = () => {
+    setIsPolling(!isPolling);
+  };
+
+  const handleManualRefresh = () => {
+    fetchData();
+  };
+
+  const getStatusBadgeVariant = (status: string) => {
+    switch (status) {
+      case 'running': return 'default';
+      case 'complete': return 'secondary';
+      case 'error': return 'destructive';
+      case 'idle': return 'outline';
+      default: return 'outline';
+    }
+  };
+
+  const formatTime = (dateString: string | null) => {
+    if (!dateString) return 'N/A';
+    return new Date(dateString).toLocaleString();
+  };
+
+  const formatDuration = (milliseconds: number) => {
+    const seconds = Math.floor(milliseconds / 1000);
+    const minutes = Math.floor(seconds / 60);
+    const hours = Math.floor(minutes / 60);
+
+    if (hours > 0) return `${hours}h ${minutes % 60}m`;
+    if (minutes > 0) return `${minutes}m ${seconds % 60}s`;
+    return `${seconds}s`;
+  };
+
+  if (isLoading && !data) {
+    return (
+      <Card className="w-full">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Activity className="h-5 w-5" />
+            Scraper Status Monitor
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-center py-8">
+            <RefreshCw className="h-6 w-6 animate-spin mr-2" />
+            Loading...
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="w-full">
+      <CardHeader>
+        <CardTitle className="flex items-center justify-between">
+          <div className="flex items-center gap-2">
+            <Activity className="h-5 w-5" />
+            Scraper Status Monitor
+            {changeDetected && (
+              <Badge variant="default" className="animate-pulse bg-green-500">
+                Data Changed!
+              </Badge>
+            )}
+          </div>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={handleManualRefresh}
+              disabled={isLoading}
+            >
+              <RefreshCw className={`h-4 w-4 mr-2 ${isLoading ? 'animate-spin' : ''}`} />
+              Refresh
+            </Button>
+            <Button
+              variant={isPolling ? "destructive" : "default"}
+              size="sm"
+              onClick={handleTogglePolling}
+            >
+              {isPolling ? 'Stop Auto-Refresh' : 'Start Auto-Refresh'}
+            </Button>
+          </div>
+        </CardTitle>
+        {lastUpdate && (
+          <p className="text-sm text-gray-500">
+            Last updated: {lastUpdate.toLocaleString()}
+            {!isPolling && (
+              <span className="text-red-500 ml-2">(Auto-refresh stopped)</span>
+            )}
+          </p>
+        )}
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {error && (
+          <div className="p-4 bg-red-50 border border-red-200 rounded-lg">
+            <p className="text-red-600 text-sm">⚠️ Error: {error}</p>
+          </div>
+        )}
+
+        {data && (
+          <>
+            {/* Status Overview */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="text-center">
+                <Badge variant={getStatusBadgeVariant(data.status)} className="mb-2">
+                  {data.status.toUpperCase()}
+                </Badge>
+                <p className="text-sm text-gray-600">Status</p>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-blue-600">{data.progress}%</div>
+                <p className="text-sm text-gray-600">Progress</p>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-green-600">{data.processedCount}</div>
+                <p className="text-sm text-gray-600">Processed</p>
+              </div>
+              <div className="text-center">
+                <div className="text-2xl font-bold text-purple-600">{data.totalDevices}</div>
+                <p className="text-sm text-gray-600">Total</p>
+              </div>
+            </div>
+
+            {/* Progress Bar */}
+            <div className="space-y-2">
+              <div className="flex justify-between text-sm">
+                <span>Scraping Progress</span>
+                <span>{data.processedCount}/{data.totalDevices}</span>
+              </div>
+              <Progress value={data.progress} className="h-2" />
+            </div>
+
+            {/* Detailed Statistics */}
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Database className="h-4 w-4" />
+                    Database
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="space-y-1 text-sm">
+                    <p>Total Devices: <span className="font-medium">{data.totalDatabaseDevices}</span></p>
+                    <p>Last Scraped: <span className="font-medium">{data.lastScrapedDeviceId || 'N/A'}</span></p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Zap className="h-4 w-4" />
+                    Performance
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="space-y-1 text-sm">
+                    <p>Speed: <span className="font-medium">{data.processingSpeed} dev/min</span></p>
+                    <p>Avg Time: <span className="font-medium">
+                      {data.averageProcessingTime > 0 ? formatDuration(data.averageProcessingTime) : 'N/A'}
+                    </span></p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm flex items-center gap-2">
+                    <Clock className="h-4 w-4" />
+                    Session Info
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <div className="space-y-1 text-sm">
+                    <p>Session ID: <span className="font-medium">{data.sessionId || 'N/A'}</span></p>
+                    <p>Started: <span className="font-medium">{formatTime(data.startTime)}</span></p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            {/* Success/Failure Stats */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <div className="text-center p-3 bg-green-50 rounded-lg">
+                <div className="text-lg font-bold text-green-600">{data.successfulScrapes}</div>
+                <p className="text-sm text-green-600">Successful</p>
+              </div>
+              <div className="text-center p-3 bg-red-50 rounded-lg">
+                <div className="text-lg font-bold text-red-600">{data.failedScrapes}</div>
+                <p className="text-sm text-red-600">Failed</p>
+              </div>
+              <div className="text-center p-3 bg-blue-50 rounded-lg">
+                <div className="text-lg font-bold text-blue-600">{data.currentDeviceId || 'N/A'}</div>
+                <p className="text-sm text-blue-600">Current ID</p>
+              </div>
+              <div className="text-center p-3 bg-purple-50 rounded-lg">
+                <div className="text-lg font-bold text-purple-600">{data.nextDeviceId || 'N/A'}</div>
+                <p className="text-sm text-purple-600">Next ID</p>
+              </div>
+            </div>
+
+            {/* Current URL */}
+            <Card>
+              <CardHeader className="pb-2">
+                <CardTitle className="text-sm">Current URL</CardTitle>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <p className="text-sm break-all font-mono bg-gray-50 p-2 rounded">
+                  {data.currentUrl || 'N/A'}
+                </p>
+              </CardContent>
+            </Card>
+
+            {/* Estimated Completion */}
+            {data.estimatedEndTime && data.isActive && (
+              <Card className="border-blue-200 bg-blue-50">
+                <CardHeader className="pb-2">
+                  <CardTitle className="text-sm text-blue-700">Estimated Completion</CardTitle>
+                </CardHeader>
+                <CardContent className="pt-0">
+                  <p className="text-blue-700">
+                    {formatTime(data.estimatedEndTime)}
+                  </p>
+                </CardContent>
+              </Card>
+            )}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
 
 // Mock data dengan lebih banyak detail
 const mockStats = {
@@ -400,6 +734,8 @@ export default function DashboardPage() {
           </Card>
         </div>
 
+
+
         {/* Trending Devices & Recent Activities */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Trending Devices */}
@@ -743,6 +1079,20 @@ export default function DashboardPage() {
                 </div>
               </div>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* Scraper Status Monitor */}
+        <Card className={`shadow-lg overflow-hidden backdrop-blur-sm w-full ${
+          isDark
+            ? 'bg-gray-900 border-gray-800'
+            : 'bg-white border-gray-200'
+        }`}>
+          <CardHeader className="flex justify-center items-center">
+            <CardTitle className="text-xl font-bold text-center">Scraper Status Monitor</CardTitle>
+          </CardHeader>
+          <CardContent className="p-4">
+            <ScraperStatusMonitor />
           </CardContent>
         </Card>
       </div>
