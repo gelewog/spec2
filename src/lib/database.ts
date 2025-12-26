@@ -80,29 +80,15 @@ export interface Activity {
   createdAt?: string;
 }
 
-// Initialize database tables
-export async function initializeDatabase(): Promise<void> {
-  try {
-    const connection = await pool.getConnection();
-
-    // Add deviceId_source column to devices table if it doesn't exist
+  // Initialize database tables
+  export async function initializeDatabase(): Promise<void> {
     try {
-      await connection.execute(`
-        ALTER TABLE devices
-        ADD COLUMN IF NOT EXISTS deviceId_source VARCHAR(50) NULL UNIQUE,
-        ADD COLUMN IF NOT EXISTS device_reference_id VARCHAR(36) NULL
-      `);
-      console.log('✅ Added deviceId_source and device_reference_id columns to devices table');
-    } catch (altError) {
-      console.log('Note: Columns may already exist or ALTER failed (this is ok)');
+      console.log('Database tables initialized successfully');
+    } catch (error) {
+      console.error('Error initializing database:', error);
+      throw error;
     }
-
-    console.log('Database tables initialized successfully');
-  } catch (error) {
-    console.error('Error initializing database:', error);
-    throw error;
   }
-}
 
 // Gallery operations
 export const galleryDB = {
@@ -190,7 +176,40 @@ export async function createDeviceWithId(uuid: string, deviceData: Omit<Device, 
   const connection = await pool.getConnection();
 
   try {
-    // Create devices table if it doesn't exist
+    // Check if devices table exists and has old columns that need to be removed
+    const [existingTables] = await connection.execute(`SHOW TABLES LIKE 'devices'`);
+
+    if ((existingTables as any[]).length > 0) {
+      // Table exists - check if it has the old columns
+      const [columns] = await connection.execute(`DESCRIBE devices`);
+      const columnNames = (columns as any[]).map(col => col.Field.toLowerCase());
+
+      const hasOldColumns = columnNames.includes('deviceid_source') || columnNames.includes('device_reference_id');
+
+      if (hasOldColumns) {
+        console.log('🔄 Dropping and recreating devices table to remove old columns...');
+
+        // Disable foreign key checks temporarily to allow table drop
+        await connection.execute('SET FOREIGN_KEY_CHECKS = 0');
+
+        // Drop dependent tables first
+        try {
+          await connection.execute('DROP TABLE IF EXISTS device_features');
+          console.log('✅ Dropped device_features table');
+        } catch (dropError) {
+          console.warn('⚠️ Could not drop device_features table:', dropError);
+        }
+
+        // Now drop the devices table
+        await connection.execute('DROP TABLE devices');
+        console.log('✅ Dropped devices table');
+
+        // Re-enable foreign key checks
+        await connection.execute('SET FOREIGN_KEY_CHECKS = 1');
+      }
+    }
+
+    // Create devices table with correct structure (use IF NOT EXISTS in case drop failed)
     await connection.execute(`
       CREATE TABLE IF NOT EXISTS devices (
         id VARCHAR(36) PRIMARY KEY,
@@ -202,8 +221,6 @@ export async function createDeviceWithId(uuid: string, deviceData: Omit<Device, 
         imageUrl VARCHAR(500) NULL,
         createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
         updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-        deviceId_source VARCHAR(50) NULL UNIQUE,
-        device_reference_id VARCHAR(36) NULL,
         INDEX idx_deviceId (deviceId),
         INDEX idx_name (name)
       )
@@ -509,15 +526,39 @@ export const deviceFeaturesDB = {
     const connection = await pool.getConnection();
 
     try {
-      // deviceId parameter is the PhoneDB deviceId (like "12984"), but device_features.deviceId is the UUID
-      // So we need to join with devices table to find the correct UUID
+      // deviceId parameter is the PhoneDB deviceId (like "4")
+      // device_features table now uses itemId column (changed from deviceId)
       const [rows] = await connection.execute(`
-        SELECT df.* FROM device_features df
-        JOIN devices d ON df.deviceId = d.id
-        WHERE d.deviceId = ? ORDER BY df.createdAt ASC
+        SELECT * FROM device_features
+        WHERE itemId = ? AND itemType = 'device'
+        ORDER BY createdAt ASC
       `, [deviceId]);
 
-      return rows as DeviceFeature[];
+      // Convert the flat feature columns to the expected format
+      const features: DeviceFeature[] = [];
+      if (rows && (rows as any[]).length > 0) {
+        const row = (rows as any[])[0];
+
+        // Extract features from the numbered columns
+        for (let i = 1; i <= 21; i++) {
+          const srcKey = `feature${i}src`;
+          const altKey = `feature${i}alt`;
+          const titleKey = `feature${i}title`;
+
+          if (row[srcKey] && row[altKey] && row[titleKey]) {
+            features.push({
+              id: row.id,
+              deviceId: deviceId,
+              src: row[srcKey],
+              alt: row[altKey],
+              title: row[titleKey],
+              createdAt: row.createdAt
+            });
+          }
+        }
+      }
+
+      return features;
     } catch (error) {
       console.error('Error getting device features:', error);
       return [];
@@ -643,20 +684,7 @@ const initializeAdditionalTables = async (): Promise<void> => {
     `);
     console.log('✅ name_mapping table ready');
 
-    // Create device_features table
-    await connection.execute(`
-      CREATE TABLE IF NOT EXISTS device_features (
-        id INT AUTO_INCREMENT PRIMARY KEY,
-        deviceId VARCHAR(36) NOT NULL,
-        src VARCHAR(255) NOT NULL,
-        alt VARCHAR(255) NOT NULL,
-        title VARCHAR(100) NOT NULL,
-        createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-        FOREIGN KEY (deviceId) REFERENCES devices(id) ON DELETE CASCADE,
-        INDEX idx_deviceId (deviceId)
-      )
-    `);
-    console.log('✅ device_features table ready');
+    // Note: device_features table removed - now using dynamic device_features table
 
     // NOTE: device_specifications table creation commented out due to foreign key constraint issues
     // The user requested not to create this table

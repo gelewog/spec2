@@ -1,10 +1,13 @@
+import { BaseScraper, ScrapedData, ScraperConfig } from './base-scraper';
 import * as cheerio from 'cheerio';
 import axios from 'axios';
 import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createDeviceWithId, deviceFeaturesDB, deviceIdToUUID } from '@/lib/database';
+import { createDeviceWithId, deviceFeaturesDB } from '@/lib/database';
 import { logDeviceScraped, logDeviceScrapingFailed } from '@/lib/scraping-logs';
+import { executeWithCircuitBreaker } from '@/lib/circuit-breaker';
+import { SCRAPER_CONFIG, createTimeoutController, calculateRetryDelay, isTimeoutError, isNetworkError } from '@/lib/scraper-config';
 
 export interface DeviceData {
   device_name: string;
@@ -26,13 +29,16 @@ export interface DeviceData {
   }>;
 }
 
-// Function to convert section name to table name
+// Function to convert section name to table name with "devices_" prefix
 function sectionNameToTableName(sectionName: string): string {
-  return sectionName
+  const transformed = sectionName
     .toLowerCase()
     .replace(/:/g, '') // Remove colons
     .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
     .trim();
+
+  // Add "devices_" prefix to match other scrapers
+  return `devices_${transformed}`;
 }
 
 // Function to transform scraped keys to exact database column names
@@ -216,8 +222,28 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
   }
 }
 
-export class DeviceScraper {
-  private baseUrl = 'https://phonedb.net';
+export class DeviceScraper extends BaseScraper {
+  constructor() {
+    const config: ScraperConfig = {
+      type: 'device',
+      baseUrl: 'https://phonedb.net',
+      urlTemplate: 'https://phonedb.net/index.php?m=device&id={id}&d=detailed_specs',
+      defaultId: '7750'
+    };
+    super(config);
+  }
+
+  protected parseData(html: string): ScrapedData {
+    const deviceData = this.parseDeviceData(html);
+
+    // Convert DeviceData to ScrapedData format
+    return {
+      name: deviceData.device_name,
+      main_image: deviceData.main_image,
+      features: deviceData.features,
+      sections: deviceData.sections
+    };
+  }
 
   /**
    * Download an image from URL and save it to public/img/ folder
@@ -256,20 +282,42 @@ export class DeviceScraper {
 
       console.log(`Downloading image from ${fullImageUrl} to ${localPath}`);
 
-      // Download the image
-      const response = await axios.get(fullImageUrl, {
-        responseType: 'arraybuffer',
-        timeout: 30000,
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
-        },
-        httpsAgent: new (require('https').Agent)({
-          rejectUnauthorized: false
-        })
-      });
+      // Download the image with retry mechanism
+      const MAX_RETRIES = 3;
+      let response: any = null;
+
+      for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+        try {
+          console.log(`Attempting to download image ${fullImageUrl} (attempt ${attempt}/${MAX_RETRIES})`);
+          response = await axios.get(fullImageUrl, {
+            responseType: 'arraybuffer',
+            timeout: 60000, // Increased timeout to 60 seconds
+            headers: {
+              'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
+            },
+            httpsAgent: new (require('https').Agent)({
+              rejectUnauthorized: false
+            })
+          });
+          break; // Success, exit retry loop
+        } catch (error: any) {
+          console.warn(`Image download attempt ${attempt} failed:`, error.message);
+          if (attempt === MAX_RETRIES) {
+            throw error; // Re-throw on final attempt
+          }
+          // Wait before retry (exponential backoff)
+          const delay = 2000 * attempt; // 2s, 4s, 6s
+          console.log(`Waiting ${delay}ms before retry...`);
+          await new Promise(resolve => setTimeout(resolve, delay));
+        }
+      }
 
       // Save to file
-      fs.writeFileSync(localPath, response.data);
+      if (response && response.data) {
+        fs.writeFileSync(localPath, response.data);
+      } else {
+        throw new Error('Failed to get response data after all retry attempts');
+      }
       console.log(`✅ Image downloaded and saved to ${localPath}`);
 
       // Return the web-accessible path
@@ -284,36 +332,55 @@ export class DeviceScraper {
   async scrapeDevice(deviceId: string = '7750'): Promise<DeviceData> {
     const deviceUrl = `${this.baseUrl}/index.php?m=device&id=${deviceId}&d=detailed_specs`;
 
-    try {
-      console.log(`Scraping device data from: ${deviceUrl}`);
-      const response = await axios.get(deviceUrl, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
-          'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9',
-          'Accept-Language': 'en-US,en;q=0.9',
-          'Connection': 'keep-alive'
-        },
-        timeout: 30000,
-        httpsAgent: new (require('https').Agent)({
-          rejectUnauthorized: false
-        })
-      });
+    // Scrape device data with retry mechanism
+    const MAX_RETRIES = 3;
+    let lastError: any = null;
 
-      const deviceData = this.parseDeviceData(response.data);
+    for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
+      try {
+        console.log(`Scraping device data from: ${deviceUrl} (attempt ${attempt}/${MAX_RETRIES})`);
+        const response = await axios.get(deviceUrl, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
+            'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b3;q=0.9',
+            'Accept-Language': 'en-US,en;q=0.9',
+            'Connection': 'keep-alive'
+          },
+          timeout: 60000, // Increased timeout to 60 seconds
+          httpsAgent: new (require('https').Agent)({
+            rejectUnauthorized: false
+          })
+        });
 
-      // Download main image if available
-      if (deviceData.main_image.src) {
-        console.log(`Processing main image for device ${deviceId}...`);
-        const localImagePath = await this.downloadImage(deviceData.main_image.src, deviceId);
-        deviceData.main_image.src = localImagePath; // Update to local path
-        console.log(`Updated main image path to: ${localImagePath}`);
+        const deviceData = this.parseDeviceData(response.data);
+
+        // Download main image if available
+        if (deviceData.main_image.src) {
+          console.log(`Processing main image for device ${deviceId}...`);
+          const localImagePath = await this.downloadImage(deviceData.main_image.src, deviceId);
+          deviceData.main_image.src = localImagePath; // Update to local path
+          console.log(`Updated main image path to: ${localImagePath}`);
+        }
+
+        return deviceData;
+      } catch (error: any) {
+        console.warn(`Device scraping attempt ${attempt} failed:`, error.message);
+        lastError = error;
+
+        if (attempt === MAX_RETRIES) {
+          console.error('All scraping attempts failed');
+          throw new Error(`Failed to scrape device data after ${MAX_RETRIES} attempts: ${error instanceof Error ? error.message : 'Unknown error'}`);
+        }
+
+        // Wait before retry (exponential backoff)
+        const delay = 2000 * attempt; // 2s, 4s, 6s
+        console.log(`Waiting ${delay}ms before retry...`);
+        await new Promise(resolve => setTimeout(resolve, delay));
       }
-
-      return deviceData;
-    } catch (error) {
-      console.error('Error scraping device data:', error);
-      throw new Error(`Failed to scrape device data: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
+
+    // This should never be reached, but TypeScript needs it
+    throw lastError;
   }
 
   private parseDeviceData(html: string): DeviceData {
@@ -419,9 +486,21 @@ export class DeviceScraper {
     return data;
   }
 
-  // saveToFiles method removed - use saveDeviceDataToFiles from server-utils instead
+  // Override base class saveToDatabase method with correct signature
+  async saveToDatabase(scrapedData: ScrapedData, itemId: string): Promise<any> {
+    // Convert ScrapedData to DeviceData format for internal processing
+    const deviceData: DeviceData = {
+      device_name: scrapedData.name,
+      main_image: scrapedData.main_image || { src: '', alt: '' },
+      features: scrapedData.features || [],
+      sections: scrapedData.sections
+    };
 
-  async saveToDatabase(deviceData: DeviceData, deviceId: string): Promise<any> {
+    return this.saveDeviceToDatabase(deviceData, itemId);
+  }
+
+  // Internal method for saving device data (original implementation)
+  private async saveDeviceToDatabase(deviceData: DeviceData, deviceId: string): Promise<any> {
     try {
       // Validate required data
       if (!deviceData.device_name || deviceData.device_name.trim() === '') {
@@ -455,9 +534,9 @@ export class DeviceScraper {
         imageUrl: `"${deviceData.main_image.src || ''}"`
       });
 
-      // USE DETERMINISTIC UUID BASED ON deviceId - SAME deviceId ALWAYS GIVES SAME UUID
-      const deterministicUuid = deviceIdToUUID(deviceId);
-      console.log(`🔗 Device ID "${deviceId}" maps to deterministic UUID: "${deterministicUuid}"`);
+      // USE DETERMINISTIC UUID BASED ON type and itemId - CONSISTENT WITH OTHER SCRAPERS
+      const deterministicUuid = this.generateDeterministicUuid(deviceId);
+      console.log(`🔗 Device ID "${deviceId}" maps to deterministic UUID: "${deterministicUuid}" (using type_itemId format)`);
 
       // Ensure database tables exist before saving
       try {
@@ -510,6 +589,9 @@ export class DeviceScraper {
               const tableName = sectionNameToTableName(section.name);
               console.log(`📋 Processing section "${section.name}" -> table "${tableName}" with ${section.items.length} items`);
 
+              // Type assertion to ensure TypeScript knows the type
+              const sectionItems = section.items as Array<{ key: string; value: string }>;
+
               // Build data object for this section (consistent with devices table schema)
               const sectionData: Record<string, string> = {
                 deviceId: deviceId, // Original web device ID (like "2")
@@ -524,7 +606,7 @@ export class DeviceScraper {
               try {
                 const saved = await saveToSectionTable(tableName, sectionData);
                 if (saved) {
-                  const itemsCount = section.items!.length;
+                  const itemsCount = section.items.length;
                   totalSpecsSaved += itemsCount;
                   console.log(`✅ Saved ${itemsCount} specs to ${tableName}`);
                 }

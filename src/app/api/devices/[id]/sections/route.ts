@@ -18,11 +18,35 @@ export async function GET(
 
     let sections: Array<{name: string, itemsCount: number, preview: Array<{key: string, value: string}>}> = [];
 
-    // First try to extract sections from device specs (this gives proper section names)
-    const device = await devicesDB.findDeviceById(deviceId);
-    if (device && device.specs) {
-      sections = extractSectionsFromSpecs(device.specs);
-      console.log(`[SECTIONS API] Extracted ${sections.length} sections from device specs`);
+    // First try to find device by deviceId (PhoneDB ID) instead of UUID
+    const mysql = await import('mysql2/promise');
+    const dbConfig = {
+      host: process.env.DB_HOST || 'localhost',
+      user: process.env.DB_USER || 'root',
+      password: process.env.DB_PASSWORD || '',
+      database: process.env.DB_NAME || 'spec2',
+      port: parseInt(process.env.DB_PORT || '3306'),
+    };
+
+    const pool = mysql.default.createPool(dbConfig);
+    const connection = await pool.getConnection();
+
+    try {
+      // Find device by deviceId field (PhoneDB ID)
+      const [deviceRows] = await connection.execute(
+        'SELECT * FROM devices WHERE deviceId = ?',
+        [deviceId]
+      );
+
+      const device = (deviceRows as any[]).length > 0 ? (deviceRows as any[])[0] : null;
+
+      if (device && device.specs) {
+        sections = extractSectionsFromSpecs(device.specs);
+        console.log(`[SECTIONS API] Extracted ${sections.length} sections from device specs`);
+      }
+    } finally {
+      connection.release();
+      pool.end();
     }
 
     // If no sections from specs, try database tables as fallback
@@ -155,7 +179,7 @@ async function getSectionsFromDatabase(deviceId: string): Promise<Array<{name: s
               sections.push({
                 name: sectionName,
                 itemsCount: sectionItems.length,
-                preview: sectionItems.slice(0, 3) // First 3 items as preview
+                preview: sectionItems
               });
             }
           }
@@ -215,7 +239,7 @@ function extractSectionsFromSpecs(specs: string): Array<{name: string, itemsCoun
       sections.push({
         name: sectionName,
         itemsCount: items.length,
-        preview: items.slice(0, 3) // First 3 items as preview
+        preview: items // All items, not limited to preview
       });
     }
   }

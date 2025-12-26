@@ -78,6 +78,34 @@ function ScraperStatusMonitor() {
       const response = await fetch('/api/scraper/status');
 
       if (!response.ok) {
+        // If the status endpoint doesn't exist, set a default status
+        if (response.status === 404) {
+          const defaultData = {
+            success: true,
+            isActive: false,
+            status: 'idle',
+            sessionId: null,
+            currentDeviceId: null,
+            nextDeviceId: null,
+            startTime: null,
+            endTime: null,
+            currentUrl: null,
+            progress: 0,
+            processedCount: 0,
+            totalDevices: 0,
+            successfulScrapes: 0,
+            failedScrapes: 0,
+            totalDatabaseDevices: 0,
+            lastScrapedDeviceId: null,
+            estimatedEndTime: null,
+            averageProcessingTime: 0,
+            processingSpeed: 0,
+            latestDeviceData: null
+          };
+          setData(defaultData);
+          setLastUpdate(new Date());
+          return;
+        }
         throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 

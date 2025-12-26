@@ -14,6 +14,10 @@ export interface LatestDeviceData {
   latestDeviceId: number;
   latestDeviceName: string;
   latestDevices?: Device[];
+  cached?: boolean;
+  mock?: boolean;
+  warning?: string;
+  sourceError?: string;
 }
 
 export interface DbScraperStats {
@@ -21,10 +25,10 @@ export interface DbScraperStats {
     id: number;
     brand: string;
     model: string;
-  };
+  } | null;
   totalDevices?: number;
   totalScraped?: number;
-  lastScrapedAt?: string;
+  lastScrapedAt?: string | null;
 }
 
 export interface ScrapingResults {
@@ -171,9 +175,9 @@ export interface ManualRange {
 export interface DashboardTabContentProps {
   isDark: boolean;
   scraperStats: ScraperStats;
-  setSelectedDeviceForModal: (device: Device) => void;
-  setShowJsonModal: (show: boolean) => void;
-  setShowTableModal: (show: boolean) => void;
+  setSelectedDeviceForModal?: (device: Device) => void;
+  setShowJsonModal?: (show: boolean) => void;
+  setShowTableModal?: (show: boolean) => void;
 }
 
 export interface ApiError {
@@ -188,6 +192,26 @@ export interface ApiResponse<T = any> {
   error?: string;
   message?: string;
   metadata?: Record<string, any>;
+}
+
+export interface SystemStats {
+  responseTime: number;
+  dataFreshness: number;
+  apiHealth: 'Healthy' | 'Degraded' | 'Unhealthy';
+  storageUsed: string;
+}
+
+// Scraping types
+export type ScrapingType = 'devices' | 'repository' | 'opsys' | 'processor' | 'vendor';
+
+export interface ScrapingTypeConfig {
+  type: ScrapingType;
+  label: string;
+  apiEndpoint: string;
+  idParam: string;
+  defaultId: string;
+  icon: string;
+  description: string;
 }
 
 // Hook return types
@@ -223,4 +247,6 @@ export interface UseApiPollingReturn {
   startPolling: (url: string, interval?: number) => void;
   stopPolling: () => void;
   updateInterval: (interval: number) => void;
+  refresh: () => Promise<void>;
+  isVisible: boolean;
 }

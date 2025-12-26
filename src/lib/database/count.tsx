@@ -105,14 +105,63 @@ export async function countGalleryImages(deviceId?: number): Promise<number> {
  * @returns Promise<number> - Number of device features
  */
 export async function countDeviceFeatures(deviceId?: string): Promise<number> {
-  if (deviceId) {
-    return await countRows({
-      tableName: 'device_features',
-      whereClause: 'deviceId = ?',
-      whereValues: [deviceId]
-    });
+  const connection = await pool.getConnection();
+
+  try {
+    if (deviceId) {
+      // Count features for a specific device
+      const [rows] = await connection.execute(`
+        SELECT * FROM device_features WHERE deviceId = ? LIMIT 1
+      `, [deviceId]);
+
+      if (rows && (rows as any[]).length > 0) {
+        const row = (rows as any[])[0];
+        let featureCount = 0;
+
+        // Count features from numbered columns (feature1src, feature2src, etc.)
+        for (let i = 1; i <= 21; i++) {
+          const srcKey = `feature${i}src`;
+          const altKey = `feature${i}alt`;
+          const titleKey = `feature${i}title`;
+
+          if (row[srcKey] && row[altKey] && row[titleKey]) {
+            featureCount++;
+          }
+        }
+
+        return featureCount;
+      }
+      return 0;
+    } else {
+      // Count total features across all devices
+      const [rows] = await connection.execute(`
+        SELECT * FROM device_features
+      `);
+
+      let totalFeatureCount = 0;
+      if (rows && (rows as any[]).length > 0) {
+        // For each device row, count the features
+        for (const row of rows as any[]) {
+          for (let i = 1; i <= 21; i++) {
+            const srcKey = `feature${i}src`;
+            const altKey = `feature${i}alt`;
+            const titleKey = `feature${i}title`;
+
+            if (row[srcKey] && row[altKey] && row[titleKey]) {
+              totalFeatureCount++;
+            }
+          }
+        }
+      }
+
+      return totalFeatureCount;
+    }
+  } catch (error) {
+    console.error('Error counting device features:', error);
+    return 0;
+  } finally {
+    connection.release();
   }
-  return await countRows({ tableName: 'device_features' });
 }
 
 /**

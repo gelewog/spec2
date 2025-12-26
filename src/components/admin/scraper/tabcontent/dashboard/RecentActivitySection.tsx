@@ -23,6 +23,7 @@ import {
 } from 'lucide-react';
 import { ChevronDown } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
+import { ScrapingTypeConfig } from './types';
 
 interface ClientSideScrapingState {
   isActive: boolean;
@@ -49,27 +50,31 @@ interface ManualRange {
 }
 
 interface LatestDeviceData {
-  latestDeviceId: number;
-  latestDeviceName: string;
+  [key: string]: any;
 }
 
 interface RecentActivitySectionProps {
   isDark: boolean;
   clientSideScraping: ClientSideScrapingState;
   latestDeviceData: LatestDeviceData | null;
-  showScrapedData: boolean;
-  setShowScrapedData: (value: boolean) => void;
-  scrapedDataLength: number;
+  showScrapingLogs: boolean;
+  setShowScrapingLogs: (value: boolean) => void;
+  scrapingLogsLength: number;
+  selectedScrapingType: ScrapingTypeConfig;
+  isLoadingLatestData: boolean;
 }
 
 export default function RecentActivitySection({
   isDark,
   clientSideScraping,
   latestDeviceData,
-  showScrapedData,
-  setShowScrapedData,
-  scrapedDataLength,
+  showScrapingLogs,
+  setShowScrapingLogs,
+  scrapingLogsLength,
+  selectedScrapingType,
+  isLoadingLatestData,
 }: RecentActivitySectionProps) {
+
   // Calculate success rate from client state
   const calculateSuccessRate = () => {
     const total = clientSideScraping.processedCount;
@@ -88,9 +93,9 @@ export default function RecentActivitySection({
     if (clientSideScraping.isPaused) {
       return {
         status: 'paused',
-        message: `Scraping paused at device ${clientSideScraping.currentDeviceId.toLocaleString()}`,
+        message: `Scraping paused at ${selectedScrapingType.label.toLowerCase().slice(0, -1)} ${clientSideScraping.currentDeviceId.toLocaleString()}`,
         bg: isDark ? 'bg-yellow-500/10 border-yellow-500/20' : 'bg-yellow-50 border-yellow-200',
-        text: 'text-yellow-700 dark:text-yellow-300',
+        text: isDark ? 'text-yellow-200' : 'text-yellow-700',
         icon: Square
       };
     }
@@ -98,9 +103,9 @@ export default function RecentActivitySection({
     if (clientSideScraping.isActive) {
       return {
         status: 'active',
-        message: `Currently processing device ${clientSideScraping.currentDeviceId.toLocaleString()}`,
+        message: `Currently processing ${selectedScrapingType.label.toLowerCase().slice(0, -1)} ${clientSideScraping.currentDeviceId.toLocaleString()}`,
         bg: isDark ? 'bg-green-500/10 border-green-500/20' : 'bg-green-50 border-green-200',
-        text: 'text-green-700 dark:text-green-300',
+        text: isDark ? 'text-green-200' : 'text-green-700',
         icon: Play
       };
     }
@@ -109,7 +114,7 @@ export default function RecentActivitySection({
       status: 'idle',
       message: 'Scraper is idle and ready',
       bg: isDark ? 'bg-gray-500/10 border-gray-500/20' : 'bg-gray-50 border-gray-200',
-      text: 'text-gray-700 dark:text-gray-300',
+      text: isDark ? 'text-gray-300' : 'text-gray-700',
       icon: Clock
     };
   };
@@ -328,7 +333,7 @@ export default function RecentActivitySection({
                   </div>
                   <div>
                     <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                      Processing Device ID: {clientSideScraping.currentDeviceId.toLocaleString()}
+                      Processing {selectedScrapingType.label.slice(0, -1)} ID: {clientSideScraping.currentDeviceId.toLocaleString()}
                     </div>
                     <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                       Client-side scraping session • Auto-pause on inactivity
@@ -360,7 +365,7 @@ export default function RecentActivitySection({
                   </div>
                   <div>
                     <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                      Session Paused at Device {clientSideScraping.currentDeviceId.toLocaleString()}
+                      Session Paused at {selectedScrapingType.label.slice(0, -1)} {clientSideScraping.currentDeviceId.toLocaleString()}
                     </div>
                     <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                       Auto-paused due to inactivity • Ready to resume
@@ -380,7 +385,7 @@ export default function RecentActivitySection({
             </div>
           )}
 
-          {/* Last Scraped Device */}
+          {/* Last Scraped Item - Show actual data for all types */}
           {latestDeviceData && (
             <div className={`p-4 rounded-xl border backdrop-blur-sm transition-all duration-300 hover:border-purple-300/50 ${
               isDark ? 'bg-purple-500/10 border-purple-500/20' : 'bg-purple-50 border-purple-200'
@@ -392,16 +397,16 @@ export default function RecentActivitySection({
                   </div>
                   <div>
                     <div className={`font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
-                      Latest: {latestDeviceData.latestDeviceName}
+                      Latest: {latestDeviceData.name || latestDeviceData.Title || latestDeviceData.FullName || latestDeviceData.Type || latestDeviceData.Fullname || latestDeviceData.deviceName || 'Unknown'}
                     </div>
                     <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-                      Latest device in database
+                      Latest {selectedScrapingType.label.toLowerCase().slice(0, -1)} in database
                     </div>
                   </div>
                 </div>
                 <div className="text-right">
                   <Badge className={`backdrop-blur-sm ${isDark ? 'bg-purple-500/20 text-purple-300' : 'bg-purple-100 text-purple-800'}`}>
-                    ID: {latestDeviceData.latestDeviceId ? latestDeviceData.latestDeviceId.toLocaleString() : 'N/A'}
+                    ID: {latestDeviceData.deviceId || latestDeviceData.itemId || latestDeviceData.id || 'N/A'}
                   </Badge>
                   <div className={`text-xs mt-1 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
                     Database
@@ -431,7 +436,7 @@ export default function RecentActivitySection({
                     {clientSideScraping.totalDevices.toLocaleString()}
                   </div>
                   <div className={`text-xs ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>
-                    Total Devices
+                    Total {selectedScrapingType.label}
                   </div>
                 </div>
                 <div className="text-center p-3 rounded-lg bg-orange-500/10 border border-orange-500/20">
@@ -467,13 +472,13 @@ export default function RecentActivitySection({
             </div>
           )}
 
-          {/* Show Data Toggle */}
-          {scrapedDataLength > 0 && !showScrapedData && (
+          {/* Show Logs Toggle */}
+          {scrapingLogsLength > 0 && !showScrapingLogs && (
             <div className="flex justify-center pt-4 border-t border-gray-200 dark:border-gray-700">
               <Button
                 variant="outline"
                 size="lg"
-                onClick={() => setShowScrapedData(true)}
+                onClick={() => setShowScrapingLogs(true)}
                 className={`transition-all duration-300 backdrop-blur-sm border-purple-300 hover:border-purple-400 hover:bg-purple-50 hover:text-purple-700 shadow-lg hover:shadow-xl ${
                   isDark
                     ? 'bg-purple-500/10 border-purple-500/30 text-purple-300 hover:bg-purple-500/20'
@@ -481,8 +486,46 @@ export default function RecentActivitySection({
                 }`}
               >
                 <ChevronDown className="h-5 w-5 mr-3" />
-                Show Scraped Data ({scrapedDataLength} devices)
+                Show Scraping Logs ({scrapingLogsLength} entries)
               </Button>
+            </div>
+          )}
+
+          {/* Empty State - Show when no activity and not loading */}
+          {!clientSideScraping.isActive && !clientSideScraping.isPaused && !latestDeviceData && clientSideScraping.processedCount === 0 && scrapingLogsLength === 0 && !isLoadingLatestData && (
+            <div className={`p-8 rounded-xl border backdrop-blur-sm text-center ${isDark ? 'bg-gray-500/10 border-gray-500/20' : 'bg-gray-50 border-gray-200'}`}>
+              <div className="flex flex-col items-center gap-4">
+                <div className={`p-4 rounded-full ${isDark ? 'bg-gray-500/20' : 'bg-gray-100'}`}>
+                  <Clock className={`h-8 w-8 ${isDark ? 'text-gray-400' : 'text-gray-600'}`} />
+                </div>
+                <div>
+                  <div className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    No Recent Activity
+                  </div>
+                  <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'} mt-2`}>
+                    Start scraping {selectedScrapingType.label.toLowerCase()} or check back later for activity updates
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Loading State - Show when fetching latest data */}
+          {isLoadingLatestData && (
+            <div className={`p-8 rounded-xl border backdrop-blur-sm text-center ${isDark ? 'bg-blue-500/10 border-blue-500/20' : 'bg-blue-50 border-blue-200'}`}>
+              <div className="flex flex-col items-center gap-4">
+                <div className={`p-4 rounded-full ${isDark ? 'bg-blue-500/20' : 'bg-blue-100'}`}>
+                  <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600 dark:border-blue-400"></div>
+                </div>
+                <div>
+                  <div className={`text-lg font-semibold ${isDark ? 'text-white' : 'text-gray-900'}`}>
+                    Loading Latest Data
+                  </div>
+                  <div className={`text-sm ${isDark ? 'text-gray-400' : 'text-gray-600'} mt-2`}>
+                    Fetching latest {selectedScrapingType.label.toLowerCase()} from database...
+                  </div>
+                </div>
+              </div>
             </div>
           )}
         </CardContent>

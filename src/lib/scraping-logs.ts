@@ -10,7 +10,7 @@ export interface ScrapingLogEntry {
   level: 'info' | 'warning' | 'error' | 'success';
   source: string;
   message: string;
-  type?: 'devices' | 'news' | 'images' | 'glossary';
+  type?: 'devices' | 'news' | 'images' | 'glossary' | 'repository' | 'opsys' | 'vendor' | 'processor';
   duration?: number;
   action?: any;
   item_id?: number;
@@ -180,35 +180,90 @@ export async function logInfo(source: string, message: string, extra: Partial<Sc
 }
 
 /**
- * Log device scraping activity
+ * Generic scraping log functions with configurable type
  */
-export async function logDeviceScraped(source: string, deviceId: number, deviceName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+export async function logScrapingSuccess(source: string, itemId: number, itemName: string, type: ScrapingLogEntry['type'], duration?: number, saveToDatabase?: boolean, extra?: any) {
   const actionData = {
     ...extra,
     dryRun: saveToDatabase === false
   };
 
-  return logSuccess(source, `Successfully scraped device ${deviceName}`, {
-    type: 'devices',
+  return logSuccess(source, `Successfully scraped ${type} ${itemName}`, {
+    type,
     duration,
-    item_id: deviceId,
-    item_name: deviceName,
+    item_id: itemId,
+    item_name: itemName,
     action: actionData
   });
 }
 
-export async function logDeviceScrapingFailed(source: string, deviceId: number, deviceName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+export async function logScrapingFailed(source: string, itemId: number, itemName: string, type: ScrapingLogEntry['type'], error: string, saveToDatabase?: boolean, extra?: any) {
   const actionData = {
     ...extra,
     dryRun: saveToDatabase === false
   };
 
-  return logError(source, `Failed to scrape device ${deviceName}: ${error}`, {
-    type: 'devices',
-    item_id: deviceId,
-    item_name: deviceName,
+  return logError(source, `Failed to scrape ${type} ${itemName}: ${error}`, {
+    type,
+    item_id: itemId,
+    item_name: itemName,
     action: actionData
   });
+}
+
+/**
+ * Log device scraping activity (legacy functions for backward compatibility)
+ */
+export async function logDeviceScraped(source: string, deviceId: number, deviceName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingSuccess(source, deviceId, deviceName, 'devices', duration, saveToDatabase, extra);
+}
+
+export async function logDeviceScrapingFailed(source: string, deviceId: number, deviceName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingFailed(source, deviceId, deviceName, 'devices', error, saveToDatabase, extra);
+}
+
+/**
+ * Log operating system scraping activity
+ */
+export async function logOpsysScraped(source: string, opsysId: number, opsysName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingSuccess(source, opsysId, opsysName, 'opsys', duration, saveToDatabase, extra);
+}
+
+export async function logOpsysScrapingFailed(source: string, opsysId: number, opsysName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingFailed(source, opsysId, opsysName, 'opsys', error, saveToDatabase, extra);
+}
+
+/**
+ * Log processor scraping activity
+ */
+export async function logProcessorScraped(source: string, processorId: number, processorName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingSuccess(source, processorId, processorName, 'processor', duration, saveToDatabase, extra);
+}
+
+export async function logProcessorScrapingFailed(source: string, processorId: number, processorName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingFailed(source, processorId, processorName, 'processor', error, saveToDatabase, extra);
+}
+
+/**
+ * Log vendor scraping activity
+ */
+export async function logVendorScraped(source: string, vendorId: number, vendorName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingSuccess(source, vendorId, vendorName, 'vendor', duration, saveToDatabase, extra);
+}
+
+export async function logVendorScrapingFailed(source: string, vendorId: number, vendorName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingFailed(source, vendorId, vendorName, 'vendor', error, saveToDatabase, extra);
+}
+
+/**
+ * Log repository (firmware) scraping activity
+ */
+export async function logRepositoryScraped(source: string, repositoryId: number, repositoryName: string, duration?: number, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingSuccess(source, repositoryId, repositoryName, 'repository', duration, saveToDatabase, extra);
+}
+
+export async function logRepositoryScrapingFailed(source: string, repositoryId: number, repositoryName: string, error: string, saveToDatabase?: boolean, extra?: any) {
+  return logScrapingFailed(source, repositoryId, repositoryName, 'repository', error, saveToDatabase, extra);
 }
 
 /**

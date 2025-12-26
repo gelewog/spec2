@@ -18,6 +18,24 @@ export async function updateLastScraped(update: LastscrapedUpdate): Promise<void
   const connection = await pool.getConnection();
 
   try {
+    // Check if table exists, create it if not
+    const [tables] = await connection.execute(`
+      SHOW TABLES LIKE 'lastscraped'
+    `);
+
+    if ((tables as any[]).length === 0) {
+      console.log('📋 Table lastscraped does not exist, creating it...');
+      await connection.execute(`
+        CREATE TABLE lastscraped (
+          type VARCHAR(20) PRIMARY KEY,
+          last_scraped_id VARCHAR(50) NULL,
+          last_scraped_name VARCHAR(255) NULL,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Created table lastscraped');
+    }
+
     const { type, last_scraped_id, last_scraped_name } = update;
 
     const upsertSQL = `
@@ -51,6 +69,24 @@ export async function getLastScraped(type: 'devices' | 'news' | 'images' | 'glos
   const connection = await pool.getConnection();
 
   try {
+    // Check if table exists, create it if not
+    const [tables] = await connection.execute(`
+      SHOW TABLES LIKE 'lastscraped'
+    `);
+
+    if ((tables as any[]).length === 0) {
+      console.log('📋 Table lastscraped does not exist, creating it...');
+      await connection.execute(`
+        CREATE TABLE lastscraped (
+          type VARCHAR(20) PRIMARY KEY,
+          last_scraped_id VARCHAR(50) NULL,
+          last_scraped_name VARCHAR(255) NULL,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Created table lastscraped');
+    }
+
     const [rows] = await connection.execute(`
       SELECT last_scraped_id, last_scraped_name, updated_at
       FROM lastscraped
@@ -84,6 +120,25 @@ export async function getAllLastscraped() {
   const connection = await pool.getConnection();
 
   try {
+    // Check if table exists, create it if not
+    const [tables] = await connection.execute(`
+      SHOW TABLES LIKE 'lastscraped'
+    `);
+
+    if ((tables as any[]).length === 0) {
+      console.log('📋 Table lastscraped does not exist, creating it...');
+      await connection.execute(`
+        CREATE TABLE lastscraped (
+          type VARCHAR(20) PRIMARY KEY,
+          last_scraped_id VARCHAR(50) NULL,
+          last_scraped_name VARCHAR(255) NULL,
+          updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+      `);
+      console.log('✅ Created table lastscraped');
+      return []; // Return empty array for new table
+    }
+
     const [rows] = await connection.execute(`
       SELECT * FROM lastscraped ORDER BY updated_at DESC
     `);
