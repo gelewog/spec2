@@ -1,3 +1,126 @@
+/**
+ * @swagger
+ * /api/admin/stats:
+ *   get:
+ *     tags:
+ *       - Admin
+ *     summary: Get dashboard statistics
+ *     description: Retrieve comprehensive statistics for the admin dashboard including device counts, user metrics, and trending data
+ *     security:
+ *       - BearerAuth: []
+ *     responses:
+ *       200:
+ *         description: Dashboard statistics retrieved successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 success:
+ *                   type: boolean
+ *                   example: true
+ *                 data:
+ *                   type: object
+ *                   properties:
+ *                     totalDevices:
+ *                       type: object
+ *                       properties:
+ *                         current:
+ *                           type: integer
+ *                           description: Current total number of devices
+ *                         previous:
+ *                           type: integer
+ *                           description: Previous period total number of devices
+ *                         change:
+ *                           type: number
+ *                           format: float
+ *                           description: Percentage change from previous period
+ *                     totalBrands:
+ *                       type: object
+ *                       properties:
+ *                         current:
+ *                           type: integer
+ *                         previous:
+ *                           type: integer
+ *                         change:
+ *                           type: number
+ *                           format: float
+ *                     totalNewsArticles:
+ *                       type: object
+ *                       properties:
+ *                         current:
+ *                           type: integer
+ *                         previous:
+ *                           type: integer
+ *                         change:
+ *                           type: number
+ *                           format: float
+ *                     totalUsers:
+ *                       type: object
+ *                       properties:
+ *                         current:
+ *                           type: integer
+ *                         previous:
+ *                           type: integer
+ *                         change:
+ *                           type: number
+ *                           format: float
+ *                     pageViews:
+ *                       type: object
+ *                       properties:
+ *                         today:
+ *                           type: integer
+ *                         week:
+ *                           type: integer
+ *                         month:
+ *                           type: integer
+ *                     popularDevices:
+ *                       type: array
+ *                       items:
+ *                         type: object
+ *                         properties:
+ *                           id:
+ *                             type: string
+ *                           name:
+ *                             type: string
+ *                           views:
+ *                             type: integer
+ *                           trend:
+ *                             type: string
+ *                             enum: [up, down]
+ *             example:
+ *               success: true
+ *               data:
+ *                 totalDevices:
+ *                   current: 1200
+ *                   previous: 1150
+ *                   change: 4.35
+ *                 totalBrands:
+ *                   current: 45
+ *                   previous: 42
+ *                   change: 7.14
+ *                 totalNewsArticles:
+ *                   current: 450
+ *                   previous: 425
+ *                   change: 5.88
+ *                 totalUsers:
+ *                   current: 15420
+ *                   previous: 14850
+ *                   change: 3.84
+ *                 pageViews:
+ *                   today: 3240
+ *                   week: 18950
+ *                   month: 75890
+ *                 popularDevices:
+ *                   - id: "iphone-16"
+ *                     name: "iPhone 16"
+ *                     views: 1250
+ *                     trend: "up"
+ *       401:
+ *         description: Unauthorized - Authentication required
+ *       500:
+ *         description: Internal server error
+ */
 import { NextResponse } from 'next/server';
 import { smartphones, brands, news } from '@/app/mockData';
 

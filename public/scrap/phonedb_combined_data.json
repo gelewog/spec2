@@ -1,0 +1,719 @@
+{
+    "device_name": "i-mobile IQ X zeen Dual SIM Detailed Tech Specs",
+    "main_image": {
+        "src": "img\/i_mobile_iq_x_zeen.jpg",
+        "alt": "i-mobile IQ X zeen Dual SIM Detailed Tech Specs"
+    },
+    "features": [
+        {
+            "src": "icons\/32x32\/android.gif",
+            "alt": "Platform: android",
+            "title": "Platform"
+        },
+        {
+            "src": "icons\/32x32\/audio_jack.gif",
+            "alt": "Audio Output: audio_jack",
+            "title": "Audio Output"
+        },
+        {
+            "src": "icons\/32x32\/gsm.gif",
+            "alt": "Supported Cellular Bands: gsm",
+            "title": "Supported Cellular Bands"
+        },
+        {
+            "src": "icons\/32x32\/gprs.gif",
+            "alt": "Supported Cellular Data Links: gprs",
+            "title": "Supported Cellular Data Links"
+        },
+        {
+            "src": "icons\/32x32\/edge.gif",
+            "alt": "Supported Cellular Data Links: edge",
+            "title": "Supported Cellular Data Links"
+        },
+        {
+            "src": "icons\/32x32\/umts.gif",
+            "alt": "Supported Cellular Data Links: umts",
+            "title": "Supported Cellular Data Links"
+        },
+        {
+            "src": "icons\/32x32\/hspa.gif",
+            "alt": "Supported Cellular Data Links: hspa",
+            "title": "Supported Cellular Data Links"
+        },
+        {
+            "src": "icons\/32x32\/hspa_plus.gif",
+            "alt": "Supported Cellular Data Links: hspa_plus",
+            "title": "Supported Cellular Data Links"
+        },
+        {
+            "src": "icons\/32x32\/phone.gif",
+            "alt": "Complementary Phone Services: phone",
+            "title": "Complementary Phone Services"
+        },
+        {
+            "src": "icons\/32x32\/vibration.gif",
+            "alt": "Complementary Phone Services: vibration",
+            "title": "Complementary Phone Services"
+        },
+        {
+            "src": "icons\/32x32\/speakerphone.gif",
+            "alt": "Complementary Phone Services: speakerphone",
+            "title": "Complementary Phone Services"
+        },
+        {
+            "src": "icons\/32x32\/dual_sim.gif",
+            "alt": "Dual Cellular Network Operation",
+            "title": "Dual Cellular Network Operation"
+        },
+        {
+            "src": "icons\/32x32\/memory_card.gif",
+            "alt": "Expansion Interfaces",
+            "title": "Expansion Interfaces"
+        },
+        {
+            "src": "icons\/32x32\/bluetooth.gif",
+            "alt": "Bluetooth",
+            "title": "Bluetooth"
+        },
+        {
+            "src": "icons\/32x32\/wlan.gif",
+            "alt": "Wireless LAN",
+            "title": "Wireless LAN"
+        },
+        {
+            "src": "icons\/32x32\/fm.gif",
+            "alt": "FM Radio Receiver",
+            "title": "FM Radio Receiver"
+        },
+        {
+            "src": "icons\/32x32\/gps.gif",
+            "alt": "Supported GPS protocol(s)",
+            "title": "Supported GPS protocol(s)"
+        },
+        {
+            "src": "icons\/32x32\/cam.gif",
+            "alt": "Number of effective pixels: 12.0 MP camera",
+            "title": "12.0 MP camera"
+        },
+        {
+            "src": "icons\/32x32\/cam_dual.gif",
+            "alt": "Aux. Camera Number of Pixels : 0.0 MP aux. cam",
+            "title": "0.0 MP aux. cam"
+        },
+        {
+            "src": "icons\/32x32\/cam2.gif",
+            "alt": "Secondary Camera Number of pixels: 8.0 MP sec. cam",
+            "title": "8.0 MP sec. cam"
+        },
+        {
+            "src": "icons\/32x32\/compass.gif",
+            "alt": "Built-in compass",
+            "title": "Built-in compass"
+        },
+        {
+            "src": "icons\/32x32\/acc.gif",
+            "alt": "Built-in accelerometer",
+            "title": "Built-in accelerometer"
+        }
+    ],
+    "sections": [
+        {
+            "name": "Introduction:&nbsp;",
+            "items": [
+                {
+                    "key": "Brand",
+                    "value": "i-mobile"
+                },
+                {
+                    "key": "Model",
+                    "value": "IQ X zeen Dual SIM"
+                },
+                {
+                    "key": "Released",
+                    "value": "2015 Feb 28"
+                },
+                {
+                    "key": "Device Category&nbsp;",
+                    "value": "Smartphone"
+                }
+            ]
+        },
+        {
+            "name": "Physical Attributes:&nbsp;",
+            "items": [
+                {
+                    "key": "Width",
+                    "value": "70 mm"
+                },
+                {
+                    "key": "Height",
+                    "value": "145 mm"
+                },
+                {
+                    "key": "Depth",
+                    "value": "7.9 mm"
+                },
+                {
+                    "key": "Bounding Volume",
+                    "value": "80.2 ccm"
+                },
+                {
+                    "key": "Mass",
+                    "value": "140 g"
+                }
+            ]
+        },
+        {
+            "name": "Software Environment:&nbsp;",
+            "items": [
+                {
+                    "key": "Platform&nbsp;",
+                    "value": "Google Android"
+                },
+                {
+                    "key": "Operating System",
+                    "value": "Google Android 4.4.4 (KitKat)"
+                }
+            ]
+        },
+        {
+            "name": "Application processor, Chipset:&nbsp;",
+            "items": [
+                {
+                    "key": "CPU Clock",
+                    "value": "1300 MHz"
+                },
+                {
+                    "key": "CPU",
+                    "value": "MediaTek MT6582, 2013, 32 bit, quad-core, 32 Kbyte I-Cache, 32 Kbyte D-Cache, 512 Kbyte L2, 28 nm, ARM Mali-400 GPU"
+                }
+            ]
+        },
+        {
+            "name": "Operative Memory:&nbsp;",
+            "items": [
+                {
+                    "key": "RAM Type&nbsp;",
+                    "value": "mobile (LP) DDR2 SDRAM"
+                },
+                {
+                    "key": "RAM Capacity",
+                    "value": "1024 MiB RAM"
+                }
+            ]
+        },
+        {
+            "name": "Non-volatile Memory:&nbsp;",
+            "items": [
+                {
+                    "key": "Non-volatile Memory Type&nbsp;",
+                    "value": "Flash EEPROM"
+                },
+                {
+                    "key": "Non-volatile Memory Interface&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Non-volatile Memory Capacity",
+                    "value": "15259 MiB non-volatile"
+                }
+            ]
+        },
+        {
+            "name": "Display",
+            "items": [
+                {
+                    "key": "Display Diagonal",
+                    "value": "127 mm"
+                },
+                {
+                    "key": "Resolution",
+                    "value": "720x1280"
+                },
+                {
+                    "key": "Display Width",
+                    "value": "62.26 mm"
+                },
+                {
+                    "key": "Display Height",
+                    "value": "110.69 mm"
+                },
+                {
+                    "key": "Horizontal Full Bezel Width",
+                    "value": "7.74 mm"
+                },
+                {
+                    "key": "Display Area",
+                    "value": "6891.9 square millimeter"
+                },
+                {
+                    "key": "Display Area Utilization",
+                    "value": "67.9%"
+                },
+                {
+                    "key": "Pixel Size",
+                    "value": "0.08648 mm\/pixel"
+                },
+                {
+                    "key": "Pixel Density",
+                    "value": "294 PPI"
+                },
+                {
+                    "key": "Display Type&nbsp;",
+                    "value": "Color AM-OLED display"
+                },
+                {
+                    "key": "Display Subtype&nbsp;",
+                    "value": "Super AM-OLED"
+                },
+                {
+                    "key": "Display Color Depth",
+                    "value": "24 bit\/pixel"
+                },
+                {
+                    "key": "Number of Display Scales",
+                    "value": "16.8M"
+                },
+                {
+                    "key": "Display Illumination&nbsp;",
+                    "value": "Self-illuminating"
+                },
+                {
+                    "key": "Display Subpixel Scheme&nbsp;",
+                    "value": "RGBG PenTile Matrix (2 subpixels)"
+                },
+                {
+                    "key": "Scratch Resistant Screen&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Graphical Subsystem:&nbsp;",
+            "items": [
+                {
+                    "key": "Graphical Controller",
+                    "value": "ARM Mali-400MP2"
+                }
+            ]
+        },
+        {
+            "name": "Audio\/Video Interfaces:&nbsp;",
+            "items": [
+                {
+                    "key": "A\/V Out&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Audio Subsystem:&nbsp;",
+            "items": [
+                {
+                    "key": "Audio Channel(s)&nbsp;",
+                    "value": "stereo"
+                }
+            ]
+        },
+        {
+            "name": "Sound Recording:&nbsp;",
+            "items": [
+                {
+                    "key": "Microphone(s)&nbsp;",
+                    "value": "mono"
+                }
+            ]
+        },
+        {
+            "name": "Sound Playing:&nbsp;",
+            "items": [
+                {
+                    "key": "Loudspeaker(s):&nbsp;&nbsp;",
+                    "value": "mono"
+                },
+                {
+                    "key": "Audio Output:&nbsp;&nbsp;",
+                    "value": "3.5mm"
+                }
+            ]
+        },
+        {
+            "name": "Cellular Phone:&nbsp;",
+            "items": [
+                {
+                    "key": "Supported Cellular Bands&nbsp;",
+                    "value": "GSM 900MHz (B8) , GSM 1800MHz (B3) , UMTS 2100MHz (Band I, IMT) , UMTS 850MHz (Band V, CLR) bands"
+                },
+                {
+                    "key": "Supported Cellular Data Links&nbsp;",
+                    "value": "GPRS (Class unspecified) , EDGE (Class unspecified) , UMTS 384 kbps (W-CDMA) , HSUPA (Cat. unspecified) , HSUPA 5.76 Mbps (Cat. 6) , HSDPA (Cat. unspecified) , HSPA+ 21.1 Mbps (Cat. 18) data links"
+                },
+                {
+                    "key": "SIM Card Slot&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Cellular Antenna&nbsp;",
+                    "value": "Internal antenna"
+                },
+                {
+                    "key": "Call Alert Sound",
+                    "value": "64-chord melody"
+                },
+                {
+                    "key": "Complementary Phone Services&nbsp;",
+                    "value": "Voice transmission , Voice speaker , Vibrating Alert , Speakerphone"
+                },
+                {
+                    "key": "Cellular Controller",
+                    "value": "MediaTek MT6582"
+                }
+            ]
+        },
+        {
+            "name": "Secondary Cellular Phone:&nbsp;",
+            "items": [
+                {
+                    "key": "Dual Cellular Network Operation&nbsp;",
+                    "value": "Dual standby"
+                },
+                {
+                    "key": "Sec. Supported Cellular Networks:&nbsp;&nbsp;",
+                    "value": "GSM 900MHz (B8) , GSM 1800MHz (B3)"
+                },
+                {
+                    "key": "Sec. Supported Cellular Data Links:&nbsp;&nbsp;",
+                    "value": "GPRS (Class unspecified) , EDGE (Class unspecified)"
+                },
+                {
+                    "key": "Sec. SIM Card Slot&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Sec. Phone Controller IC:&nbsp;",
+                    "value": "MediaTek MT6582"
+                }
+            ]
+        },
+        {
+            "name": "Control Peripherals:&nbsp;",
+            "items": [
+                {
+                    "key": "Touchscreen Type&nbsp;",
+                    "value": "Capacitive multi-touch sensing screen"
+                },
+                {
+                    "key": "Touchscreen Simultaneous Touch Points&nbsp;",
+                    "value": "Yes"
+                }
+            ]
+        },
+        {
+            "name": "Communication Interfaces:&nbsp;",
+            "items": [
+                {
+                    "key": "Expansion Interfaces&nbsp;",
+                    "value": "TransFlash , microSD , microSDHC"
+                },
+                {
+                    "key": "USB&nbsp;",
+                    "value": "USB 2.0"
+                },
+                {
+                    "key": "USB Services&nbsp;",
+                    "value": "USB charging"
+                },
+                {
+                    "key": "USB Connector&nbsp;",
+                    "value": "USB Series Micro-B (Micro-USB)"
+                },
+                {
+                    "key": "Bluetooth&nbsp;",
+                    "value": "Bluetooth 4.0"
+                },
+                {
+                    "key": "Bluetooth profiles&nbsp;",
+                    "value": "A2DP , AVRCP"
+                },
+                {
+                    "key": "Wireless LAN&nbsp;",
+                    "value": "IEEE 802.11b , IEEE 802.11g , IEEE 802.11n"
+                },
+                {
+                    "key": "Wireless Services&nbsp;",
+                    "value": "Wi-Fi Direct , Wi-Fi Tethering"
+                }
+            ]
+        },
+        {
+            "name": "Multimedia Broadcast:&nbsp;",
+            "items": [
+                {
+                    "key": "FM Radio Receiver&nbsp;",
+                    "value": "FM radio (88-108 MHz)"
+                }
+            ]
+        },
+        {
+            "name": "Satellite Navigation:&nbsp;",
+            "items": [
+                {
+                    "key": "Supported GPS protocol(s)&nbsp;",
+                    "value": "GPS (NMEA 0183)"
+                },
+                {
+                    "key": "Satellite Antenna:&nbsp;&nbsp;",
+                    "value": "Internal antenna"
+                },
+                {
+                    "key": "Complementary Satellite Services&nbsp;",
+                    "value": "Assisted GPS , Geotagging , QuickGPS"
+                },
+                {
+                    "key": "Navigation Controller",
+                    "value": "MediaTek MT6582"
+                }
+            ]
+        },
+        {
+            "name": "Primary Camera System",
+            "items": [
+                {
+                    "key": "Camera Placement&nbsp;",
+                    "value": "Rear"
+                },
+                {
+                    "key": "Camera Image Sensor&nbsp;",
+                    "value": "BSI CMOS"
+                },
+                {
+                    "key": "Camera Resolution",
+                    "value": "4000x3000 pixel"
+                },
+                {
+                    "key": "Number of effective pixels",
+                    "value": "12.0 MP camera"
+                },
+                {
+                    "key": "Zoom",
+                    "value": "1.0 x optical zoom"
+                },
+                {
+                    "key": "Focus&nbsp;",
+                    "value": "Contrast Detection Autofocus (CD AF)"
+                },
+                {
+                    "key": "Recordable Image Formats&nbsp;",
+                    "value": "JPG"
+                },
+                {
+                    "key": "Video Recording",
+                    "value": "1920x1080 pixel"
+                },
+                {
+                    "key": "Recordable Video Formats&nbsp;",
+                    "value": "3GP , AVI , MPEG4"
+                },
+                {
+                    "key": "Flash&nbsp;",
+                    "value": "single LED"
+                },
+                {
+                    "key": "Camera Extra Functions&nbsp;",
+                    "value": "Macro mode"
+                }
+            ]
+        },
+        {
+            "name": "Auxiliary Camera:&nbsp;",
+            "items": [
+                {
+                    "key": "Aux. Camera Image Sensor&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Auxiliary Camera No. 2:&nbsp;",
+            "items": [
+                {
+                    "key": "Aux. 2 Camera Image Sensor&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Auxiliary Camera No. 3:&nbsp;",
+            "items": [
+                {
+                    "key": "Aux. 3 Camera Image Sensor&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Auxiliary Camera No. 4:&nbsp;",
+            "items": [
+                {
+                    "key": "Aux. 4 Camera Image Sensor&nbsp;",
+                    "value": "No"
+                },
+                {
+                    "key": "Aux. 4 Camera Focus&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Secondary Camera System",
+            "items": [
+                {
+                    "key": "Secondary Camera Placement&nbsp;",
+                    "value": "Front"
+                },
+                {
+                    "key": "Secondary Camera Sensor&nbsp;",
+                    "value": "CMOS"
+                },
+                {
+                    "key": "Secondary Camera Resolution",
+                    "value": "3264x2448 pixel"
+                },
+                {
+                    "key": "Secondary Camera Number of pixels",
+                    "value": "8.0 MP sec. cam"
+                },
+                {
+                    "key": "Secondary Recordable Image Formats&nbsp;",
+                    "value": "JPG"
+                },
+                {
+                    "key": "Secondary Video Recording",
+                    "value": "1280x720 pixel"
+                },
+                {
+                    "key": "Secondary Recordable Video Formats&nbsp;",
+                    "value": "3GP"
+                }
+            ]
+        },
+        {
+            "name": "Secondary Auxiliary Camera:&nbsp;",
+            "items": [
+                {
+                    "key": "Sec. Aux. Cam. Image Sensor&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Secondary Auxiliary Camera No. 2:&nbsp;",
+            "items": [
+                {
+                    "key": "Sec. Aux. 2 Cam. Image Sensor&nbsp;",
+                    "value": "No"
+                }
+            ]
+        },
+        {
+            "name": "Built-in Sensors:&nbsp;",
+            "items": [
+                {
+                    "key": "Built-in compass&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Built-in accelerometer&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Additional sensors&nbsp;",
+                    "value": "Light intensity sensor , Proximity sensor"
+                }
+            ]
+        },
+        {
+            "name": "Ingress Protection:&nbsp;",
+            "items": [
+                {
+                    "key": "Protection from solid materials&nbsp;",
+                    "value": "Yes"
+                },
+                {
+                    "key": "Protection from liquids&nbsp;",
+                    "value": "Yes"
+                }
+            ]
+        },
+        {
+            "name": "Power Supply:&nbsp;",
+            "items": [
+                {
+                    "key": "Battery&nbsp;",
+                    "value": "Lithium-ion polymer (LiPo)"
+                },
+                {
+                    "key": "Nominal Cell Capacity (1st cell)",
+                    "value": "3000 mAh cell"
+                },
+                {
+                    "key": "Nominal Battery Capacity",
+                    "value": "3000 mAh battery"
+                }
+            ]
+        },
+        {
+            "name": "Datasheet Attributes:&nbsp;",
+            "items": [
+                {
+                    "key": "Data Integrity&nbsp;",
+                    "value": "Preliminary"
+                },
+                {
+                    "key": "Added",
+                    "value": "2015-03-01 20:01"
+                }
+            ]
+        }
+    ],
+    "gallery": {
+        "metadata": "10.5 MP, 2742 x 3840 px, 614.2K byte, 2025-05-23 18:23",
+        "images": [
+            {
+                "src": "img\/gallery\/apple_iphone_16e_color_lineup_back_250219.jpg",
+                "alt": "apple iphone 16e color lineup back 250219",
+                "href": "index.php?m=gallery&id=7752&c=apple_iphone_16e_color_lineup_back_250219",
+                "title": "APPLE IPHONE 16E COLOR LINEUP BACK 250219",
+                "big_src": "img\/gallery\/big\/apple_iphone_16e_color_lineup_back_250219.jpg"
+            },
+            {
+                "src": "img\/gallery\/apple_iphone_16e_crash_detection_250219.jpg",
+                "alt": "apple iphone 16e crash detection 250219",
+                "href": "index.php?m=gallery&id=7740&c=apple_iphone_16e_crash_detection_250219",
+                "title": "APPLE IPHONE 16E CRASH DETECTION 250219",
+                "big_src": "img\/gallery\/big\/apple_iphone_16e_crash_detection_250219.jpg"
+            },
+            {
+                "src": "img\/gallery\/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg",
+                "alt": "apple iphone 16e emergency sos via satellite 250219",
+                "href": "img\/gallery\/big\/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg",
+                "title": "APPLE IPHONE 16E EMERGENCY SOS VIA SATELLITE 250219",
+                "big_src": "img\/gallery\/big\/apple_iphone_16e_emergency_sos_via_satellite_250219.jpg"
+            },
+            {
+                "src": "img\/gallery\/apple_iphone_16e_find_my_via_satellite_250219.jpg",
+                "alt": "apple iphone 16e find my via satellite 250219",
+                "href": "index.php?m=gallery&id=7744&c=apple_iphone_16e_find_my_via_satellite_250219",
+                "title": "APPLE IPHONE 16E FIND MY VIA SATELLITE 250219",
+                "big_src": "img\/gallery\/big\/apple_iphone_16e_find_my_via_satellite_250219.jpg"
+            },
+            {
+                "src": "img\/gallery\/apple_iphone_16e_front_and_back_250219.jpg",
+                "alt": "apple iphone 16e front and back 250219",
+                "href": "index.php?m=gallery&id=7739&c=apple_iphone_16e_front_and_back_250219",
+                "title": "APPLE IPHONE 16E FRONT AND BACK 250219",
+                "big_src": "img\/gallery\/big\/apple_iphone_16e_front_and_back_250219.jpg"
+            }
+        ]
+    }
+}

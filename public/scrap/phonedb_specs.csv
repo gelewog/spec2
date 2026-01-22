@@ -1,0 +1,179 @@
+Section,Key,Value
+"Introduction:","Brand","Motorola"
+"Introduction:","Model","Moto E4 LTE LATAM XT1764"
+"Introduction:","Released","2017 Jul"
+"Introduction:","Announced","2017 Jun 12"
+"Introduction:","Hardware Designer","Lenovo"
+"Introduction:","Manufacturer","Lenovo"
+"Introduction:","Codename","Motorola Andy"
+"Introduction:","General Extras","Haptic touch feedback"
+"Introduction:","Device Category","Smartphone"
+"Physical Attributes:","Width","72.3 mm"
+"Physical Attributes:","Height","144.7 mm"
+"Physical Attributes:","Depth","8.99 mm"
+"Physical Attributes:","Bounding Volume","94.1 ccm"
+"Physical Attributes:","Mass","151 g"
+"Software Environment:","Platform","Google Android"
+"Software Environment:","Operating System","Google Android 7.0 (Nougat)"
+"Software Environment:","Software Extras","Voice Command
+, Navigation software"
+"Application processor, Chipset:","CPU Clock","1250 MHz"
+"Application processor, Chipset:","CPU","MediaTek MT6737, 2016, 64 bit, quad-core, 28 nm, ARM Mali-T720 GPU"
+"Operative Memory:","RAM Type","mobile (LP) DDR3 SDRAM"
+"Operative Memory:","RAM Capacity","2048 MiB RAM"
+"Non-volatile Memory:","Non-volatile Memory Type","Flash EEPROM"
+"Non-volatile Memory:","Non-volatile Memory Interface","eMMC 5.0"
+"Non-volatile Memory:","Non-volatile Memory Capacity","15258 MiB non-volatile"
+"Display","Display Diagonal","127 mm"
+"Display","Resolution","720x1280"
+"Display","Display Width","62.26 mm"
+"Display","Display Height","110.69 mm"
+"Display","Horizontal Full Bezel Width","10.04 mm"
+"Display","Display Area","6891.9 square millimeter"
+"Display","Display Area Utilization","65.9%"
+"Display","Pixel Size","0.08648 mm/pixel"
+"Display","Pixel Density","294 PPI"
+"Display","Display Type","Color TN-TFT LCD display"
+"Display","Display Color Depth","24 bit/pixel"
+"Display","Number of Display Scales","16.8M"
+"Display","Display Dynamic Range Depth","8 bit/pixel"
+"Display","Display Illumination","LED"
+"Display","Display Light Reflection Mode","Yes"
+"Display","Display Subpixel Scheme","RGB Matrix (3 subpixels)"
+"Display","Scratch Resistant Screen","Yes"
+"Graphical Subsystem:","Graphical Controller","ARM Mali-T720MP1"
+"Graphical Subsystem:","GPU Clock","600 MHz"
+"Audio/Video Interfaces:","A/V Out","No"
+"Audio Subsystem:","Audio Channel(s)","stereo"
+"Sound Recording:","Microphone(s)","stereo"
+"Sound Playing:","Loudspeaker(s)","mono"
+"Sound Playing:","Audio Output","3.5mm"
+"Cellular Phone:","Supported Cellular Bands","GSM 850MHz (B5)
+, GSM 900MHz (B8)
+, GSM 1800MHz (B3)
+, GSM 1900MHz (PCS, B2)
+, UMTS 2100MHz (Band I, IMT)
+, UMTS 1700/2100MHz (Band IV, AWS)
+, UMTS 850MHz (Band V, CLR)
+, UMTS 900MHz (Band VIII)
+, LTE 1900 MHz (Band 2, PCS)
+, LTE 1800 MHz (Band 3)
+, LTE 1700/2100 MHz (Band 4, AWS)
+, LTE 850 MHz (Band 5)
+, LTE 2600 MHz (Band 7)
+, LTE 700 MHz (Band 28) bands"
+"Cellular Phone:","Supported Cellular Data Links","GPRS (Class unspecified)
+, GPRS Class 10
+, EDGE (Class unspecified)
+, EDGE Multi-slot Class 10
+, UMTS 384 kbps (W-CDMA)
+, HSUPA (Cat. unspecified)
+, HSUPA 5.76 Mbps (Cat. 6)
+, HSDPA (Cat. unspecified)
+, HSPA+ 21.1 Mbps (Cat. 18)
+, DC-HSDPA 42.2 Mbps (Cat. 24)
+, LTE (Cat. unspecified)
+, LTE 100 Mbps / 50 Mbps (Cat. 3)
+, LTE 150 Mbps / 50 Mbps (Cat. 4) data links"
+"Cellular Phone:","SIM Card Slot","Nano-SIM (4FF)"
+"Cellular Phone:","Cellular Antenna","Internal antenna"
+"Cellular Phone:","Call Alert Sound","64-chord melody"
+"Cellular Phone:","Hearing Aid Compatibility (HAC)","T3"
+"Cellular Phone:","Complementary Phone Services","Voice transmission
+, Voice speaker
+, Vibrating Alert
+, Speakerphone
+, ANC
+, HD Voice
+, Voice over LTE (VoLTE)"
+"Cellular Phone:","Cellular Controller","MediaTek MT6737"
+"Secondary Cellular Phone:","Sec. Supported Cellular Networks","No"
+"Control Peripherals:","Touchscreen Type","Capacitive multi-touch sensing screen"
+"Control Peripherals:","Touchscreen Simultaneous Touch Points","Yes"
+"Communication Interfaces:","Expansion Interfaces","TransFlash
+, microSD
+, microSDHC"
+"Communication Interfaces:","USB","USB 2.0"
+"Communication Interfaces:","USB Services","USB charging"
+"Communication Interfaces:","USB Connector","USB Series Micro-B (Micro-USB)"
+"Communication Interfaces:","Bluetooth","Bluetooth 4.2"
+"Communication Interfaces:","Bluetooth profiles","A2DP
+, AVRCP
+, DIP
+, HFP
+, HSP
+, PBA"
+"Communication Interfaces:","Wireless LAN","IEEE 802.11b
+, IEEE 802.11g
+, IEEE 802.11n"
+"Communication Interfaces:","Wireless Services","Wi-Fi Tethering"
+"Multimedia Broadcast:","FM Radio Receiver","FM radio (76-108 MHz) with RDS"
+"Satellite Navigation:","Supported GPS protocol(s)","GPS (NMEA 0183)"
+"Satellite Navigation:","Satellite Antenna","Internal antenna"
+"Satellite Navigation:","Complementary Satellite Services","Simultaneous GPS (S-GPS)
+, Assisted GPS
+, Geotagging
+, QuickGPS"
+"Satellite Navigation:","Supported GLONASS protocol(s)","L1OF"
+"Satellite Navigation:","Navigation Controller","MediaTek MT6737"
+"Primary Camera System","Camera Placement","Rear"
+"Primary Camera System","Camera Image Sensor","CMOS"
+"Primary Camera System","Camera Resolution","3264x2448 pixel"
+"Primary Camera System","Number of effective pixels","8.0 MP camera"
+"Primary Camera System","Aperture (W)","f/2.20"
+"Primary Camera System","Zoom","1.0 x optical zoom"
+"Primary Camera System","Focus","Contrast Detection Autofocus (CD AF)"
+"Primary Camera System","Recordable Image Formats","JPG"
+"Primary Camera System","Video Recording","1280x720 pixel"
+"Primary Camera System","Recordable Video Formats","3GP
+, MPEG4"
+"Primary Camera System","Flash","single LED"
+"Primary Camera System","Camera Extra Functions","HDR photo
+, Red-eye effect reduction
+, Burst mode
+, Macro mode
+, Panorama Photo
+, Face detection
+, Smile detection
+, Face retouch"
+"Auxiliary Camera:","Aux. Camera Image Sensor","No"
+"Auxiliary Camera No. 2:","Aux. 2 Camera Image Sensor","No"
+"Auxiliary Camera No. 3:","Aux. 3 Camera Image Sensor","No"
+"Auxiliary Camera No. 4:","Aux. 4 Camera Image Sensor","No"
+"Auxiliary Camera No. 4:","Aux. 4 Camera Focus","No"
+"Secondary Camera System","Secondary Camera Placement","Front"
+"Secondary Camera System","Secondary Camera Sensor","CMOS"
+"Secondary Camera System","Secondary Camera Resolution","2560x1920 pixel"
+"Secondary Camera System","Secondary Camera Number of pixels","4.9 MP sec. cam"
+"Secondary Camera System","Secondary Aperture (W)","f/2.00"
+"Secondary Camera System","Secondary Recordable Image Formats","JPG"
+"Secondary Camera System","Secondary Video Recording","1280x720 pixel"
+"Secondary Camera System","Secondary Recordable Video Formats","3GP
+, MPEG4"
+"Secondary Camera System","Sec. Built-in Flash","single LED"
+"Secondary Camera System","Secondary Camera Extra Functions","HDR photo
+, Burst mode
+, Face detection
+, Face retouch"
+"Secondary Auxiliary Camera:","Sec. Aux. Cam. Image Sensor","No"
+"Secondary Auxiliary Camera No. 2:","Sec. Aux. 2 Cam. Image Sensor","No"
+"Built-in Sensors:","Built-in compass","Yes"
+"Built-in Sensors:","Built-in accelerometer","Yes"
+"Built-in Sensors:","Additional sensors","Fingerprint sensor
+, Light intensity sensor
+, Proximity sensor"
+"Ingress Protection:","Protection from solid materials","Non-standard protection"
+"Ingress Protection:","Protection from liquids","Yes"
+"Power Supply:","Battery","Lithium-ion"
+"Power Supply:","Nominal Cell Voltage (1st cell)","3.80 Volts"
+"Power Supply:","Nominal Cell Capacity (1st cell)","2800 mAh cell"
+"Power Supply:","Nominal Battery Voltage","3.80 Volts"
+"Power Supply:","Nominal Battery Capacity","2800 mAh battery"
+"Power Supply:","Nominal Battery Energy","10.64 Wh"
+"Geographical Attributes:","Market Countries","Argentina
+, Mexico"
+"Geographical Attributes:","Market Regions","North America (NA)"
+"Geographical Attributes:","Mobile Operator","AT&T Mexico Mobility
+ TELCEL"
+"Datasheet Attributes:","Data Integrity","Final"
+"Datasheet Attributes:","Added","2018-02-02 11:45"

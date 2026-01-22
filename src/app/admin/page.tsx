@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react';
 import { useTheme } from '@/lib/theme-context';
 import { AdminSidebar } from '@/components/admin/AdminSidebar';
 import { AdminNavbar } from '@/components/admin/AdminNavbar';
+import DatabaseConnectionBanner from '@/components/admin/DatabaseConnectionBanner';
 import DashboardPage from './dashboard/page';
 import EnhancedBrandsManagementPage from './brands/page';
 import EnhancedDeviceManagementPage from './devices/page';
@@ -21,7 +22,6 @@ export default function AdminPage() {
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [activePage, setActivePage] = useState('dashboard');
-
   const handleRefresh = async () => {
     setRefreshing(true);
     setTimeout(() => setRefreshing(false), 1000);
@@ -81,6 +81,7 @@ export default function AdminPage() {
 
   return (
     <div className={`min-h-screen ${isDark ? 'bg-gray-900' : 'bg-white'}`}>
+      
       <div className="flex">
         <AdminSidebar
           mobileSidebarOpen={mobileSidebarOpen}
@@ -103,6 +104,7 @@ export default function AdminPage() {
             refreshing={refreshing}
           />
           <main className="w-full mx-auto">
+            <DatabaseConnectionBanner />
             {renderActivePage()}
           </main>
         </div>
