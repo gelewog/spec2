@@ -113,8 +113,8 @@ export async function GET(request: Request) {
     const galleryPath = path.join(process.cwd(), 'public', 'scrap', 'gallery');
 
     let jsonData = null;
-    let csvExists = fs.existsSync(csvPath);
-    let galleryExists = fs.existsSync(galleryPath);
+    const csvExists = fs.existsSync(csvPath);
+    const galleryExists = fs.existsSync(galleryPath);
 
     if (fs.existsSync(jsonPath)) {
       try {

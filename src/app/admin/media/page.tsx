@@ -188,7 +188,7 @@ export default function MediaLibrary() {
 
   // Filter and sort files
   const filteredFiles = useMemo(() => {
-    let filtered = mediaFiles.filter(file => {
+    const filtered = mediaFiles.filter(file => {
       const matchesSearch = file.filename.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           file.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           file.description?.toLowerCase().includes(searchQuery.toLowerCase());

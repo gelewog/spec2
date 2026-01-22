@@ -1,11 +1,9 @@
 import * as cheerio from 'cheerio';
 import axios from 'axios';
-import { pool } from '@/lib/database';
-import { logDeviceScraped, logDeviceScrapingFailed } from '@/lib/scraping-logs';
 import { nameMappingDB } from '@/lib/database';
-import { executeWithCircuitBreaker } from '@/lib/circuit-breaker';
-import { SCRAPER_CONFIG, createTimeoutController, calculateRetryDelay, isTimeoutError, isNetworkError } from '@/lib/scraper-config';
 import crypto from 'crypto';
+import { pool } from '@/lib/database'; // Use the same connection pool
+import https from 'https';
 
 export interface ScrapedData {
   name: string;
@@ -18,6 +16,10 @@ export interface ScrapedData {
     alt: string;
     title: string;
   }>;
+  gallery?: Array<{
+    src: string;
+    alt: string;
+  }>;
   sections: Array<{
     name: string;
     items: Array<{
@@ -25,6 +27,8 @@ export interface ScrapedData {
       value: string;
     }>;
   }>;
+  notFound?: boolean;
+  reason?: string;
 }
 
 export interface ScraperConfig {
@@ -59,8 +63,8 @@ export abstract class BaseScraper {
           'Accept-Language': 'en-US,en;q=0.9',
           'Connection': 'keep-alive'
         },
-        timeout: 30000,
-        httpsAgent: new (require('https').Agent)({
+        timeout: 90000,
+        httpsAgent: new https.Agent({
           rejectUnauthorized: false
         })
       });
@@ -77,7 +81,7 @@ export abstract class BaseScraper {
   protected parseCommonData(html: string): ScrapedData {
     const $ = cheerio.load(html);
 
-    const data: ScrapedData = {
+    const data: ScrapedData & { notFound?: boolean; reason?: string } = {
       name: '',
       sections: []
     };
@@ -88,6 +92,23 @@ export abstract class BaseScraper {
       data.name = h1.text().trim();
       // Remove common suffixes if present
       data.name = data.name.replace(/\s*Detailed Tech Specs\s*$/i, '');
+    }
+
+    // Check for "not found" indicators in the page content
+    const pageText = $('body').text().toLowerCase();
+    const hasNotFoundIndicators = pageText.includes('not found') ||
+                                  pageText.includes('no data') ||
+                                  pageText.includes(`${this.config.type} not found`) ||
+                                  pageText.includes('no specifications') ||
+                                  $('table[style*="width : 98%"]').length === 0;
+
+    // Early detection for obvious "not found" cases
+    if (hasNotFoundIndicators) {
+      console.warn(`WARNING: ${this.config.type} not found indicators detected on page`);
+      data.notFound = true;
+      data.reason = `${this.config.type.charAt(0).toUpperCase() + this.config.type.slice(1)} specifications not available on phonedb.net`;
+      data.name = `${this.config.type.charAt(0).toUpperCase() + this.config.type.slice(1)} Not Found`;
+      return data;
     }
 
     // Get main image if available
@@ -113,32 +134,26 @@ export abstract class BaseScraper {
       });
     });
 
-    // Debug: Log all headers found
-    console.log('🔍 DEBUG: Found headers:');
-    $('h4, h5').each((_, header) => {
-      const headerText = $(header).text().trim();
-      console.log(`  - "${headerText}"`);
-    });
+
 
     // Extract sections using table-based approach
     const tables = $('table[style*="width : 98%"]');
-    console.log(`🔍 DEBUG: Found ${tables.length} tables with width: 98%`);
 
-    let currentSection: { name: string; items: Array<{ key: string; value: string }> } | null = null;
+    let currentSection: {
+      name: string;
+      items: Array<{ key: string; value: string }>;
+    } | null = null;
 
     tables.each((tableIndex, table) => {
-      console.log(`🔍 DEBUG: Processing table ${tableIndex + 1}`);
       const rows = $(table).find('tr');
 
       rows.each((rowIndex, row) => {
         const cells = $(row).find('td');
-        console.log(`🔍 DEBUG: Row ${rowIndex + 1} has ${cells.length} cells`);
 
         // Check for section headers in colspan cells
         const colspanTd = cells.filter('[colspan]');
         if (colspanTd.length > 0) {
           const cellText = colspanTd.text().trim();
-          console.log(`🔍 DEBUG: Colspan cell text: "${cellText.substring(0, 100)}..."`);
 
           // Check if this looks like a section header
           const sectionKeywords = [
@@ -150,7 +165,6 @@ export abstract class BaseScraper {
           const foundSection = sectionKeywords.find(keyword => cellText.includes(keyword + ':'));
 
           if (foundSection) {
-            console.log(`🔍 DEBUG: Found section header: "${foundSection}"`);
 
             if (currentSection !== null && currentSection.items.length > 0) {
               data.sections.push(currentSection);
@@ -165,7 +179,6 @@ export abstract class BaseScraper {
               // Extract description content
               const descriptionText = cellText.replace(/^.*Description:\s*/, '').trim();
               if (descriptionText.length > 10) {
-                console.log(`🔍 DEBUG: Found description content: "${descriptionText.substring(0, 100)}..."`);
                 currentSection.items.push({
                   key: 'Description',
                   value: descriptionText
@@ -243,7 +256,6 @@ export abstract class BaseScraper {
           value = value.replace(/\s+/g, ' ').trim();
 
           if (key && value && value !== '') {
-            console.log(`🔍 DEBUG: Found key-value pair: "${key}" = "${value}"`);
             currentSection.items.push({ key, value });
           }
         }
@@ -251,22 +263,48 @@ export abstract class BaseScraper {
     });
 
     // Add the last section if it exists
-    if (currentSection !== null && currentSection.items.length > 0) {
-      data.sections.push(currentSection);
+    if (currentSection !== null) {
+      const section = currentSection as {
+        name: string;
+        items: Array<{ key: string; value: string }>;
+      };
+      if (section.items.length > 0) {
+        data.sections.push(section);
+      }
     }
 
-    console.log(`🔍 DEBUG: Final parsed data - sections: ${data.sections.length}`);
-    data.sections.forEach((section, index) => {
-      console.log(`  Section ${index + 1}: "${section.name}" with ${section.items.length} items`);
+    // Final check: If no sections were found, this is likely a "not found" item
+    console.log(`🔍 DEBUG - Final sections check for ${this.config.type}:`, {
+      sectionsCount: data.sections.length,
+      sections: data.sections,
+      itemName: data.name
     });
+
+    if (data.sections.length === 0) {
+      console.warn(`WARNING: No specification sections found for ${this.config.type} - treating as not found`);
+      data.notFound = true;
+      data.reason = `No specification data available for this ${this.config.type}`;
+      data.name = data.name || `${this.config.type.charAt(0).toUpperCase() + this.config.type.slice(1)} Not Found`;
+      console.log(`🔍 DEBUG - Set notFound due to empty sections for ${this.config.type}:`, {
+        sectionsCount: data.sections.length,
+        notFound: data.notFound,
+        reason: data.reason,
+        finalName: data.name
+      });
+    } else {
+      console.log(`🔍 DEBUG - Sections found for ${this.config.type}, item is valid:`, {
+        sectionsCount: data.sections.length,
+        firstSection: data.sections[0]?.name
+      });
+    }
 
     return data;
   }
 
-  // Function to convert section name to table name with type prefix
+  // Function to convert section name to table name without type prefix
   protected async sectionNameToTableName(sectionName: string, itemId?: string): Promise<string> {
     try {
-      console.log(`🔍 DEBUG sectionNameToTableName called with: sectionName="${sectionName}", itemId="${itemId}"`);
+
 
       // Apply the actual transformation: lowercase, remove colons and special chars, keep alphanumeric
       const transformed = sectionName
@@ -275,19 +313,15 @@ export abstract class BaseScraper {
         .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
         .trim();
 
-      // Add type prefix to table name - each scraper type gets its own prefixed tables
-      const prefixedTableName = `${this.config.type}_${transformed}`;
 
-      console.log(`📋 Section name mapping: "${sectionName}" → "${prefixedTableName}" (type: ${this.config.type})`);
 
-      // Return the prefixed table name directly - don't use nameMappingDB for table names
-      // as each scraper type should have separate tables
-      return prefixedTableName;
+      // Return transformed name directly without prefix - itemType column prevents conflicts
+      return transformed;
     } catch (error) {
       console.error(`❌ Error in sectionNameToTableName:`, error);
       // Emergency fallback
-      const emergency = `${this.config.type}_${sectionName.toLowerCase().replace(/[^a-z0-9]/g, '')}`;
-      console.log(`🚨 Emergency fallback: "${emergency}"`);
+      const emergency = sectionName.toLowerCase().replace(/[^a-z0-9]/g, '');
+
       return emergency;
     }
   }
@@ -322,19 +356,12 @@ export abstract class BaseScraper {
       }
     );
 
-    console.log(`🔄 Column mapping for section "${sectionName}": "${key}" → "${transformed}"`);
     return transformed;
   }
 
   // Generic function to save data to any section table with UUID primary keys
   protected async saveToSectionTable(tableName: string, data: Record<string, string>): Promise<boolean> {
-    const connection = await require('mysql2/promise').createConnection({
-      host: process.env.DB_HOST || 'localhost',
-      user: process.env.DB_USER || 'root',
-      password: process.env.DB_PASSWORD || '',
-      database: process.env.DB_NAME || 'spec2',
-      port: parseInt(process.env.DB_PORT || '3306'),
-    });
+    const connection = await pool.getConnection();
 
     try {
       // Step 1: Extract the UUID and original item ID
@@ -358,10 +385,7 @@ export abstract class BaseScraper {
         }
       }
 
-      console.log(`🔄 Column transformations for ${tableName}:`);
-      Object.entries(columnMappings).forEach(([orig, transformed]) => {
-        console.log(`   "${orig}" → "${transformed}"`);
-      });
+      // Column transformations completed
 
       // Step 2: Check if table exists, create it if not
       const [tables] = await connection.execute(`SHOW TABLES LIKE '${tableName}'`);
@@ -412,7 +436,7 @@ export abstract class BaseScraper {
           try {
             await connection.execute(`
               ALTER TABLE \`${tableName}\`
-              ADD COLUMN \`${columnName}\` ${columnType} NULL
+              ADD COLUMN IF NOT EXISTS \`${columnName}\` ${columnType} NULL
             `);
 
             console.log(`✅ Added column '${columnName}' (${columnType}) to '${tableName}'`);
@@ -438,8 +462,7 @@ export abstract class BaseScraper {
                    VALUES (${placeholders})
                    ON DUPLICATE KEY UPDATE updatedAt = CURRENT_TIMESTAMP`;
 
-      const [result] = await connection.execute(sql, values);
-      console.log(`✅ Saved data to ${tableName} table (ID: ${(result as any).insertId})`);
+      await connection.execute(sql, values);
 
       return true;
     } catch (error) {
@@ -447,7 +470,9 @@ export abstract class BaseScraper {
       console.log(`📋 Data attempted for ${tableName}:`, data);
       return false;
     } finally {
-      await connection.end();
+      if (connection) {
+        connection.release();
+      }
     }
   }
 
@@ -462,10 +487,7 @@ export abstract class BaseScraper {
         throw new Error(`${this.config.type} specs data is required`);
       }
 
-      console.log(`DEBUG saveToDatabase for ${this.config.type}:`, {
-        name: `"${scrapedData.name}"`,
-        sectionsCount: scrapedData.sections.length
-      });
+
 
       // Generate deterministic UUID based on type and itemId
       const deterministicUuid = this.generateDeterministicUuid(itemId);
@@ -473,17 +495,12 @@ export abstract class BaseScraper {
       console.log(`🔗 ${this.config.type} ID "${itemId}" maps to deterministic UUID: "${deterministicUuid}"`);
 
       // Save specifications to section tables
-      console.log(`🔍 DEBUG: About to process ${scrapedData.sections?.length || 0} sections for ${this.config.type}Id: ${itemId}`);
       if (scrapedData.sections && scrapedData.sections.length > 0) {
         try {
-          let totalSpecsSaved = 0;
           for (const section of scrapedData.sections) {
             if (section && section.name && section.items && Array.isArray(section.items) && section.items.length > 0) {
               const tableName = await this.sectionNameToTableName(section.name, deterministicUuid);
-              console.log(`📋 Processing section "${section.name}" -> table "${tableName}" with ${section.items.length} items`);
 
-              // Type assertion to ensure TypeScript knows the type
-              const sectionItems = section.items as Array<{ key: string; value: string }>;
 
               // Build data object for this section
               const sectionData: Record<string, string> = {
@@ -493,26 +510,22 @@ export abstract class BaseScraper {
               };
 
               // Add all specification items as individual columns
-              for (const item of section.items) {
-                sectionData[item.key] = item.value;
+              const items = section.items as Array<{ key: string; value: string }>;
+              for (const item of items) {
+                if (item && item.key && item.value !== undefined) {
+                  sectionData[item.key] = item.value;
+                }
               }
 
-              console.log(`📋 Section data keys:`, Object.keys(sectionData));
-
               try {
-                const saved = await this.saveToSectionTable(tableName, sectionData);
-                if (saved) {
-                  const itemsCount = section.items.length;
-                  totalSpecsSaved += itemsCount;
-                  console.log(`✅ Saved ${itemsCount} specs to ${tableName}`);
-                }
+                await this.saveToSectionTable(tableName, sectionData);
               } catch (sectionError) {
                 console.error(`❌ Failed to save section "${section.name}" to table "${tableName}":`, sectionError);
                 // Continue with other sections
               }
             }
           }
-          console.log(`🎯 Total specifications saved to section tables: ${totalSpecsSaved}`);
+
         } catch (specsError) {
           console.error(`❌ Failed to save specifications for ${this.config.type} ${deterministicUuid}:`, specsError);
           throw specsError;

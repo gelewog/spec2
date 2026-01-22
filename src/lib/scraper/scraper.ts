@@ -67,7 +67,7 @@ export async function scrapeDeviceRange(options: {
 
       if (deviceData.device_name && deviceData.device_name.trim() !== '' && deviceData.sections && deviceData.sections.length > 0) {
         if (saveToDatabase) {
-          const savedDevice = await scraper.saveToDatabase(deviceData, deviceId.toString());
+          const savedDevice = await scraper.saveDeviceToDatabase(deviceData, deviceId.toString());
           results.push({
             deviceId: deviceId.toString(),
             success: true,

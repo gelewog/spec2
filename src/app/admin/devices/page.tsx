@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useTheme } from '@/lib/theme-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   AlertDialog,
@@ -32,7 +31,6 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-  AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import {
   Select,
@@ -43,7 +41,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -57,185 +54,29 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  MoreHorizontal,
   Smartphone,
   TrendingUp,
   BarChart3,
   Grid3x3,
   List,
   Star,
-  ExternalLink,
   Copy,
   RefreshCw,
-  Settings,
-  Archive,
-  Target,
-  Zap,
   Crown,
-  BarChart4,
   PieChart,
   Activity,
-  Shield,
-  Clock,
-  MapPin,
   Building,
-  Link,
-  Image,
-  Tag,
-  TrendingDown,
-  AlertCircle,
-  Info,
-  Sparkles,
-  Rocket,
-  Lightbulb,
-  Database,
-  Cpu,
-  HardDrive,
-  Filter,
   Calendar,
-  DollarSign,
-  Package,
   CheckCircle,
-  XCircle,
-  Save,
-  FileText,
-  Camera,
-  Wifi,
-  Battery,
-  Volume2,
-  Bluetooth,
-  Navigation,
-  Nfc,
-  Usb,
-  Eye as EyeIcon,
-  Heart,
-  Share,
-  Globe,
-  Hash,
-  Layers,
-  Monitor,
-  MemoryStick,
-  Aperture,
-  Video,
-  Mic,
-  Headphones,
-  Radio,
-  Fingerprint,
-  Palette,
-  Weight,
-  Ruler,
-  Droplets,
-  Signal,
-  Cpu as CpuIcon,
-  Gpu,
-  IdCard,
-  Zap as FastCharge,
-  BatteryCharging,
-  RotateCcw,
-  Clock as ClockIcon,
+  DollarSign,
   Award,
-  ThumbsUp,
-  ThumbsDown,
-  Star as StarIcon,
-  Calendar as CalendarIcon,
-  DollarSign as PriceIcon,
-  Package as PackageIcon,
-  Eye as ViewsIcon,
-  Star as FeaturedIcon,
-  MoreVertical,
-  ChevronDown,
-  ChevronUp,
-  Upload as UploadIcon,
-  Download as DownloadIcon,
   FileSpreadsheet,
-  FileText as FileIcon,
-  CheckSquare,
-  Square,
-  SlidersHorizontal,
-  Search as SearchIcon,
-  SortAsc,
-  SortDesc,
-  ArrowUpDown,
-  Maximize2,
-  Minimize2,
-  RotateCw,
-  Crop,
-  Move,
-  PlusCircle,
-  MinusCircle,
-  Hash as HashIcon,
-  Link as LinkIcon,
-  Globe as GlobeIcon,
-  Target as TargetIcon,
-  Award as AwardIcon,
-  ThumbsUp as ThumbsUpIcon,
-  ThumbsDown as ThumbsDownIcon,
-  Star as StarRating,
-  Calendar as DateIcon,
-  DollarSign as CurrencyIcon,
-  Package as StockIcon,
-  Eye as ViewIcon,
-  Star as FeatureIcon,
-  MoreHorizontal as ActionsIcon,
-  Filter as FilterIcon,
-  Settings as SettingsIcon,
-  RefreshCw as RefreshIcon,
-  Download as ExportIcon,
-  Upload as ImportIcon,
-  Plus as AddIcon,
-  Edit as EditIcon,
-  Trash2 as DeleteIcon,
-  Copy as DuplicateIcon,
-  Eye as PreviewIcon,
-  Save as SaveIcon,
-  X as CancelIcon,
-  CheckCircle as PublishIcon,
-  Clock as ScheduleIcon,
-  FileText as DraftIcon,
-  Maximize2 as ExpandIcon,
-  Minimize2 as CollapseIcon,
-  ChevronRight as ExpandArrow,
-  ChevronDown as CollapseArrow,
-  Hash as TagIcon,
-  Link as RelatedIcon,
-  Award as RatingIcon,
-  ThumbsUp as ProsIcon,
-  ThumbsDown as ConsIcon,
-  FileText as ReviewIcon,
-  Star as ExpertIcon,
-  Calendar as ReleaseIcon,
-  DollarSign as PriceRangeIcon,
-  Package as AvailabilityIcon,
-  Eye as ViewsCountIcon,
-  Star as FeaturedStatusIcon,
-  MoreVertical as MenuIcon,
-  SlidersHorizontal as AdvancedIcon,
-  Search as SearchBarIcon,
-  SortAsc as SortUpIcon,
-  SortDesc as SortDownIcon,
-  ArrowUpDown as SortIcon,
-  Upload as UploadFileIcon,
-  Download as DownloadFileIcon,
-  FileSpreadsheet as ExcelIcon,
-  FileText as CsvIcon,
-  CheckSquare as SelectAllIcon,
-  Square as SelectNoneIcon,
-  Maximize2 as FullScreenIcon,
-  Minimize2 as ExitFullScreenIcon,
-  RotateCw as RotateIcon,
-  Crop as CropIcon,
-  Move as DragIcon,
-  PlusCircle as AddFieldIcon,
-  MinusCircle as RemoveFieldIcon,
-  Hash as IdIcon,
-  Link as UrlIcon,
-  Globe as WebsiteIcon,
-  Target as KeywordIcon,
-  Award as SchemaIcon,
-  ThumbsUp as ProsFieldIcon,
-  ThumbsDown as ConsFieldIcon,
-  FileText as EditorIcon,
-  Star as RatingFieldIcon
+  Database,
+  Zap,
+  BarChart4,
+  Filter,
+  Clock,
+  XCircle
 } from 'lucide-react';
 
 // Enhanced mock data with comprehensive device information
@@ -493,9 +334,6 @@ const brands = [
   { id: 'xiaomi', name: 'Xiaomi' }
 ];
 
-const currencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD'];
-const statuses = ['latest', 'upcoming', 'discontinued'];
-const availabilities = ['available', 'out_of_stock', 'pre_order'];
 
 // Device Management Analytics Dashboard
 const DeviceAnalyticsDashboard = ({ devices, isDark }: { devices: any[]; isDark: boolean }) => {
@@ -906,7 +744,7 @@ const DeviceCard = ({
 export default function EnhancedDeviceManagementPage() {
   const { isDark } = useTheme();
   const [devices, setDevices] = useState(mockDevices);
-  const [filteredDevices, setFilteredDevices] = useState(mockDevices);
+
   const [selectedDevices, setSelectedDevices] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('releaseDate');
@@ -932,9 +770,9 @@ export default function EnhancedDeviceManagementPage() {
 
   const itemsPerPage = 12;
 
-  // Enhanced filtering and sorting
-  useEffect(() => {
-    let filtered = devices.filter(device => {
+  // Enhanced filtering and sorting using useMemo to avoid setState in effect
+  const filteredDevices = useMemo(() => {
+    const filtered = devices.filter(device => {
       const matchesSearch = device.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         device.brand.toLowerCase().includes(searchTerm.toLowerCase()) ||
         device.modelNumber?.toLowerCase().includes(searchTerm.toLowerCase());
@@ -986,9 +824,10 @@ export default function EnhancedDeviceManagementPage() {
       return 0;
     });
 
-    setFilteredDevices(filtered);
-    setCurrentPage(1);
+    return filtered;
   }, [devices, searchTerm, sortBy, sortOrder, filterBrand, filterStatus, filterPriceMin, filterPriceMax, filterReleaseDateStart, filterReleaseDateEnd, filterFeatured, quickFilters]);
+
+
 
   // Pagination
   const totalPages = Math.ceil(filteredDevices.length / itemsPerPage);
@@ -1842,9 +1681,9 @@ export default function EnhancedDeviceManagementPage() {
           <AlertDialogContent className={isDark ? 'bg-slate-900 text-white border-slate-700' : 'bg-white text-gray-900 border-gray-200'}>
             <AlertDialogHeader>
               <AlertDialogTitle className="text-xl font-semibold">Delete Device</AlertDialogTitle>
-              <AlertDialogDescription className={isDark ? 'text-gray-400' : 'text-gray-600'}>
-                Are you sure you want to delete "{deletingDevice?.name}"? This action cannot be undone and will permanently remove the device from your catalog.
-              </AlertDialogDescription>
+            <AlertDialogDescription className={isDark ? 'text-gray-400' : 'text-gray-600'}>
+              Are you sure you want to delete "{deletingDevice?.name}"? This action cannot be undone and will permanently remove the device from your catalog.
+            </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
               <AlertDialogCancel onClick={() => setDeletingDevice(null)} className={`border-2 ${isDark ? 'hover:bg-gray-800 hover:border-gray-700' : 'hover:bg-gray-100 hover:border-gray-300'}`}>

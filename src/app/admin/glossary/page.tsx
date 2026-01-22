@@ -372,7 +372,7 @@ export default function GlossaryManagementPage() {
 
   // Filter and search terms
   const filteredTerms = useMemo(() => {
-    let filtered = terms.filter(term => {
+    const filtered = terms.filter(term => {
       const matchesSearch = term.term.toLowerCase().includes(searchTerm.toLowerCase()) ||
         term.shortDefinition.toLowerCase().includes(searchTerm.toLowerCase()) ||
         term.category.toLowerCase().includes(searchTerm.toLowerCase());

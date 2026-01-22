@@ -47,7 +47,7 @@ const InteractiveTester = () => {
         }
       });
 
-      let fetchOptions: any = {
+      const fetchOptions: any = {
         method: method.toUpperCase(),
         headers: requestHeaders,
       };

@@ -261,7 +261,7 @@ const NewsSection = () => {
 
               {/* Tags */}
               <div className="flex flex-wrap gap-2 mb-6">
-                {newsItem.tags.slice(0, 3).map((tag, index) => (
+                {newsItem.tags.slice(0, 3).map((tag: any, index: any) => (
                   <span
                     key={index}
                     className={`px-3 py-1 rounded-full text-xs font-medium ${isDark ? 'bg-gray-700 text-gray-300' : 'bg-gray-100 text-gray-700'}`}
@@ -416,7 +416,7 @@ const NewsSection = () => {
 
           {/* Tags */}
           <div className="flex flex-wrap gap-1 mb-4">
-            {newsItem.tags.slice(0, 2).map((tag, index) => (
+            {newsItem.tags.slice(0, 2).map((tag: any, index: any) => (
               <span
                 key={index}
                 className={`px-2 py-1 rounded-full text-xs ${isDark ? 'bg-gray-700 text-gray-400' : 'bg-gray-100 text-gray-600'}`}

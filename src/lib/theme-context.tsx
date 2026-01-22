@@ -22,25 +22,24 @@ interface ThemeProviderProps {
 }
 
 export const ThemeProvider: React.FC<ThemeProviderProps> = ({ children }) => {
-  const [isDark, setIsDark] = useState(false); // Start with light mode
-
   // Initialize theme on client side
-  useEffect(() => {
+  const getInitialTheme = () => {
+    if (typeof window === 'undefined') return false; // SSR fallback
+
     const savedTheme = localStorage.getItem('theme');
     const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
 
-    let shouldBeDark = false;
-
     if (savedTheme === 'dark') {
-      shouldBeDark = true;
+      return true;
     } else if (savedTheme === 'light') {
-      shouldBeDark = false;
+      return false;
     } else if (systemPrefersDark) {
-      shouldBeDark = true;
+      return true;
     }
+    return false;
+  };
 
-    setIsDark(shouldBeDark);
-  }, []);
+  const [isDark, setIsDark] = useState(getInitialTheme);
 
   // Update theme when state changes
   useEffect(() => {

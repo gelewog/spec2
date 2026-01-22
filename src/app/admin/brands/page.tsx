@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useTheme } from '@/lib/theme-context';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -21,7 +21,6 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import {
   Select,
@@ -32,7 +31,6 @@ import {
 } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Progress } from '@/components/ui/progress';
 import { Switch } from '@/components/ui/switch';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
 import {
@@ -46,10 +44,8 @@ import {
   X,
   ChevronLeft,
   ChevronRight,
-  MoreHorizontal,
   Globe,
   Calendar,
-  FileText,
   CheckCircle,
   XCircle,
   Filter,
@@ -63,30 +59,18 @@ import {
   Copy,
   RefreshCw,
   Settings,
-  Archive,
-  Users,
   Target,
   Zap,
   Crown,
   BarChart4,
   PieChart,
   Activity,
-  Shield,
-  Clock,
   MapPin,
   Building,
-  Link,
   Image,
-  Tag,
-  TrendingDown,
-  AlertCircle,
-  Info,
   Sparkles,
   Rocket,
-  Lightbulb,
-  Database,
-  Cpu,
-  HardDrive
+  Database
 } from 'lucide-react';
 
 // Enhanced mock data with more realistic information
@@ -98,7 +82,7 @@ const mockBrands = [
     country: 'United States',
     foundedYear: 1976,
     website: 'https://apple.com',
-    description: 'Apple Inc. is an American multinational technology company that specializes in consumer electronics, software, and online services. Apple is the world\'s largest technology company by revenue and one of the most valuable companies in the world.',
+    description: "Apple Inc. is an American multinational technology company that specializes in consumer electronics, software, and online services. Apple is the world's largest technology company by revenue and one of the most valuable companies in the world.",
     totalDevices: 42,
     status: 'active',
     metaTitle: 'Apple - Innovation and Technology Leader',
@@ -700,7 +684,6 @@ const BrandCard = ({ brand, selected, onSelect, onView, onEdit, onDuplicate, onD
 export default function EnhancedBrandsManagementPage() {
   const { isDark } = useTheme();
   const [brands, setBrands] = useState(mockBrands);
-  const [filteredBrands, setFilteredBrands] = useState(mockBrands);
   const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortBy, setSortBy] = useState('name');
@@ -737,17 +720,17 @@ export default function EnhancedBrandsManagementPage() {
 
   const itemsPerPage = 12;
 
-  // Enhanced filtering and sorting
-  useEffect(() => {
-    let filtered = brands.filter(brand => {
+  // Enhanced filtering and sorting using useMemo to avoid setState in effect
+  const filteredBrands = useMemo(() => {
+    const filtered = brands.filter(brand => {
       const matchesSearch = brand.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
         brand.country.toLowerCase().includes(searchTerm.toLowerCase()) ||
         brand.slug.toLowerCase().includes(searchTerm.toLowerCase()) ||
         brand.headquarters?.toLowerCase().includes(searchTerm.toLowerCase());
-      
+
       const matchesStatus = filterStatus === 'all' || brand.status === filterStatus;
       const matchesFeatured = filterFeatured === null || brand.featured === filterFeatured;
-      
+
       return matchesSearch && matchesStatus && matchesFeatured;
     });
 
@@ -765,9 +748,10 @@ export default function EnhancedBrandsManagementPage() {
       return 0;
     });
 
-    setFilteredBrands(filtered);
-    setCurrentPage(1);
+    return filtered;
   }, [brands, searchTerm, sortBy, sortOrder, filterStatus, filterFeatured]);
+
+
 
   // Pagination
   const totalPages = Math.ceil(filteredBrands.length / itemsPerPage);

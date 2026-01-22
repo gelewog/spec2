@@ -332,7 +332,7 @@ export default function ApiDocsSection() {
                   </div>
 
                   {endpoint.requiresAuth && (
-                    <Shield className="w-5 h-5 text-orange-500" title="Authentication Required" />
+                    <Shield className="w-5 h-5 text-orange-500" />
                   )}
                 </div>
 

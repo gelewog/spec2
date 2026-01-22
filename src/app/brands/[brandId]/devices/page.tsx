@@ -184,7 +184,7 @@ export default function ModernDeviceListPage() {
 
   // Enhanced filtering dengan lebih banyak criteria
   const filteredDevices = useMemo(() => {
-    let filtered = smartphones.filter((device: any) => device.brandId === brandId).map((device: any) => ({
+    const filtered = smartphones.filter((device: any) => device.brandId === brandId).map((device: any) => ({
       ...device,
       price: parseFloat(device.price.replace(/[$,]/g, '')),
       originalPrice: parseFloat(device.price.replace(/[$,]/g, '')),

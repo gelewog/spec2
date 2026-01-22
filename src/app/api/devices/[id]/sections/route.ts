@@ -45,8 +45,12 @@ export async function GET(
         console.log(`[SECTIONS API] Extracted ${sections.length} sections from device specs`);
       }
     } finally {
-      connection.release();
-      pool.end();
+      if (connection) {
+        connection.release();
+      }
+      if (pool) {
+        pool.end();
+      }
     }
 
     // If no sections from specs, try database tables as fallback
@@ -190,8 +194,12 @@ async function getSectionsFromDatabase(deviceId: string): Promise<Array<{name: s
       }
 
     } finally {
-      connection.release();
-      pool.end();
+      if (connection) {
+        connection.release();
+      }
+      if (pool) {
+        pool.end();
+      }
     }
   } catch (error) {
     console.warn('Error fetching sections from database:', error);

@@ -36,7 +36,7 @@ export async function getConnectionDetails(): Promise<ConnectionDetails> {
           timestamp
         };
       }
-    } catch (error) {
+    } catch {
       // Continue to next URL if this one fails
       continue;
     }

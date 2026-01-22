@@ -16,11 +16,12 @@ export async function GET(
     }
 
     // First try to fetch features from device_features table
-    let features = await deviceFeaturesDB.getDeviceFeatures(deviceId);
+    let features: Array<{src: string, alt: string, title: string}> = [];
+    const dbFeatures = await deviceFeaturesDB.getDeviceFeatures(deviceId);
 
     // Normalize features to consistent format (remove database fields)
-    if (features && features.length > 0) {
-      features = features.map(feature => ({
+    if (dbFeatures && dbFeatures.length > 0) {
+      features = dbFeatures.map(feature => ({
         src: feature.src,
         alt: feature.alt,
         title: feature.title
@@ -58,8 +59,8 @@ export async function GET(
 }
 
 // Function to extract features from device specs string
-function extractFeaturesFromSpecs(specs: string, deviceId: string): Array<{src: string, alt: string, title: string, deviceId: string}> {
-  const features: Array<{src: string, alt: string, title: string, deviceId: string}> = [];
+function extractFeaturesFromSpecs(specs: string, deviceId: string): Array<{src: string, alt: string, title: string}> {
+  const features: Array<{src: string, alt: string, title: string}> = [];
 
   // Common feature patterns found in PhoneDB specs
   const featurePatterns = [

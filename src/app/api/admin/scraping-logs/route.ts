@@ -1,9 +1,3 @@
-/**
- * API endpoint untuk mengelola data scraping logs
- * GET - Mengambil logs dengan filter pagination
- * POST - Menambah log baru
- */
-
 import { NextResponse } from 'next/server';
 import { pool } from '@/lib/database';
 
@@ -27,7 +21,7 @@ export async function GET(request: Request) {
     const type = searchParams.get('type');
     const level = searchParams.get('level');
     const source = searchParams.get('source');
-    const limit = parseInt(searchParams.get('limit') || '50');
+    const limit = parseInt(searchParams.get('limit') || '20');
     const offset = parseInt(searchParams.get('offset') || '0');
     const startDate = searchParams.get('startDate');
     const endDate = searchParams.get('endDate');
@@ -36,7 +30,7 @@ export async function GET(request: Request) {
 
     // Build query with filters
     let query = 'SELECT * FROM scraping_logs WHERE 1=1';
-    let params: any[] = [];
+    const params: any[] = [];
 
     if (type) {
       query += ' AND type = ?';
@@ -70,7 +64,7 @@ export async function GET(request: Request) {
 
     // Get total count for pagination
     let countQuery = 'SELECT COUNT(*) as total FROM scraping_logs WHERE 1=1';
-    let countParams: any[] = [];
+    const countParams: any[] = [];
 
     if (type) {
       countQuery += ' AND type = ?';
@@ -103,6 +97,7 @@ export async function GET(request: Request) {
     connection.release();
 
     const results = rows as ScrapingLogRecord[];
+
     // Parse JSON action field
     const parsedResults = results.map(log => ({
       ...log,
@@ -120,7 +115,6 @@ export async function GET(request: Request) {
       },
       message: `Retrieved ${parsedResults.length} scraping logs`
     });
-
   } catch (error: any) {
     console.error('Error retrieving scraping logs:', error);
     return NextResponse.json(
@@ -134,26 +128,26 @@ export async function GET(request: Request) {
   }
 }
 
-// POST - Add new log entry
+// POST - Add new log entry (hanya INSERT, tidak perlu UPDATE)
 export async function POST(request: Request) {
   try {
     const body = await request.json();
-    const {
-      level,
-      source,
-      message,
-      type = 'devices',
-      duration,
-      action,
-      item_id,
+    const { 
+      level, 
+      source, 
+      message, 
+      type = 'devices', 
+      duration, 
+      action, 
+      item_id, 
       item_name
     } = body;
 
     if (!level || !source || !message) {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'level, source, and message are required'
+        { 
+          success: false, 
+          error: 'level, source, and message are required' 
         },
         { status: 400 }
       );
@@ -163,9 +157,9 @@ export async function POST(request: Request) {
     const validLevels = ['info', 'warning', 'error', 'success'];
     if (!validLevels.includes(level)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: `Invalid level. Must be one of: ${validLevels.join(', ')}`
+        { 
+          success: false, 
+          error: `Invalid level. Must be one of: ${validLevels.join(', ')}` 
         },
         { status: 400 }
       );
@@ -175,9 +169,9 @@ export async function POST(request: Request) {
     const validTypes = ['devices', 'news', 'images', 'glossary'];
     if (!validTypes.includes(type)) {
       return NextResponse.json(
-        {
-          success: false,
-          error: `Invalid type. Must be one of: ${validTypes.join(', ')}`
+        { 
+          success: false, 
+          error: `Invalid type. Must be one of: ${validTypes.join(', ')}` 
         },
         { status: 400 }
       );
@@ -185,14 +179,30 @@ export async function POST(request: Request) {
 
     const connection = await pool.getConnection();
 
+    // FIX: Skip "Processing started" logs - tidak perlu disimpan ke database
+    // Skeleton di frontend sudah handle state ini
+    if (message.includes('Processing started')) {
+      connection.release();
+      console.log(`⏭️ Skipping "Processing started" log for item_id ${item_id} - skeleton handles this`);
+      
+      return NextResponse.json({
+        success: true,
+        data: {
+          skipped: true,
+          reason: 'Processing started logs are handled by skeleton UI'
+        },
+        message: 'Log skipped (handled by skeleton)'
+      });
+    }
+
+    // INSERT new log (hanya final results: success/error/warning)
     const insertSQL = `
-      INSERT INTO scraping_logs
-      (level, source, message, type, duration, action, item_id, item_name, time)
+      INSERT INTO scraping_logs 
+        (level, source, message, type, duration, action, item_id, item_name, time)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())
     `;
 
     const actionJson = action ? JSON.stringify(action) : null;
-
     const [result] = await connection.execute(insertSQL, [
       level,
       source,
@@ -225,14 +235,13 @@ export async function POST(request: Request) {
       message: 'Scraping log added successfully',
       affectedRows: (result as any).affectedRows
     });
-
   } catch (error: any) {
     console.error('Error adding scraping log:', error);
     return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to add scraping log',
-        details: error.message
+      { 
+        success: false, 
+        error: 'Failed to add scraping log', 
+        details: error.message 
       },
       { status: 500 }
     );
@@ -247,9 +256,9 @@ export async function DELETE(request: Request) {
 
     if (daysOld < 1) {
       return NextResponse.json(
-        {
-          success: false,
-          error: 'daysOld must be at least 1'
+        { 
+          success: false, 
+          error: 'daysOld must be at least 1' 
         },
         { status: 400 }
       );
@@ -258,14 +267,15 @@ export async function DELETE(request: Request) {
     const connection = await pool.getConnection();
 
     const deleteSQL = `
-      DELETE FROM scraping_logs
+      DELETE FROM scraping_logs 
       WHERE time < DATE_SUB(NOW(), INTERVAL ? DAY)
     `;
 
     const [result] = await connection.execute(deleteSQL, [daysOld]);
+
     connection.release();
 
-    console.log(`🗑️  Deleted ${(result as any).affectedRows} logs older than ${daysOld} days`);
+    console.log(`🗑️ Deleted ${(result as any).affectedRows} logs older than ${daysOld} days`);
 
     return NextResponse.json({
       success: true,
@@ -275,14 +285,13 @@ export async function DELETE(request: Request) {
       },
       message: `Deleted ${(result as any).affectedRows} logs older than ${daysOld} days`
     });
-
   } catch (error: any) {
     console.error('Error deleting old logs:', error);
     return NextResponse.json(
-      {
-        success: false,
-        error: 'Failed to delete old logs',
-        details: error.message
+      { 
+        success: false, 
+        error: 'Failed to delete old logs', 
+        details: error.message 
       },
       { status: 500 }
     );

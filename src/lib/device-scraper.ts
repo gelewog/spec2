@@ -1,13 +1,17 @@
 import { BaseScraper, ScrapedData, ScraperConfig } from './base-scraper';
 import * as cheerio from 'cheerio';
 import axios from 'axios';
-import { v4 as uuidv4 } from 'uuid';
 import * as fs from 'fs';
 import * as path from 'path';
-import { createDeviceWithId, deviceFeaturesDB } from '@/lib/database';
+import crypto from 'crypto';
+import mysql from 'mysql2/promise';
+import https from 'https';
+import { DeviceImageService } from './services/device-image-service';
+import { DeviceFeatureService } from './services/device-feature-service';
+import { DeviceDataService, DeviceRecord } from './services/device-data-service';
 import { logDeviceScraped, logDeviceScrapingFailed } from '@/lib/scraping-logs';
-import { executeWithCircuitBreaker } from '@/lib/circuit-breaker';
-import { SCRAPER_CONFIG, createTimeoutController, calculateRetryDelay, isTimeoutError, isNetworkError } from '@/lib/scraper-config';
+import { SCRAPER_CONFIG } from '@/lib/scraper-config';
+import { nameMappingDB, createDeviceWithId, deviceFeaturesDB, pool } from '@/lib/database';
 
 export interface DeviceData {
   device_name: string;
@@ -20,6 +24,10 @@ export interface DeviceData {
     alt: string;
     title: string;
   }>;
+  gallery: Array<{
+    src: string;
+    alt: string;
+  }>;
   sections: Array<{
     name: string;
     items: Array<{
@@ -27,95 +35,110 @@ export interface DeviceData {
       value: string;
     }>;
   }>;
+  notFound?: boolean;
+  reason?: string;
 }
 
-// Function to convert section name to table name with "devices_" prefix
-function sectionNameToTableName(sectionName: string): string {
+// Function to generate deterministic UUID with devices_{id} format
+function generateDeterministicUuid(deviceId: string): string {
+  // Create deterministic UUID with device prefix (consistent with other scrapers)
+  const hash = crypto.createHash('md5').update(`device_${deviceId}`).digest('hex');
+  // Convert to UUID format: xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx
+  return `${hash.substring(0, 8)}-${hash.substring(8, 12)}-4${hash.substring(13, 16)}-${hash.substring(16, 20)}-${hash.substring(20, 32)}`;
+}
+
+// Function to convert section name to table name with "device_" prefix (consistent with other scrapers)
+function sectionNameToTableName(sectionName: string, itemId?: string): string {
+  // Apply the actual transformation: lowercase, remove colons and special chars, keep alphanumeric
   const transformed = sectionName
     .toLowerCase()
     .replace(/:/g, '') // Remove colons
     .replace(/[^a-z0-9]/g, '') // Remove special characters, keep only letters and numbers
     .trim();
 
-  // Add "devices_" prefix to match other scrapers
-  return `devices_${transformed}`;
+  // Add "device_" prefix - consistent with BaseScraper pattern
+  const prefixedTableName = `device_${transformed}`;
+
+  // Return the prefixed table name directly - don't use nameMappingDB for table names
+  return prefixedTableName;
 }
 
-// Function to transform scraped keys to exact database column names
-function transformKeyToDatabaseColumn(key: string): string {
-  // Special case mapping for known problematic keys
-  const specialMappings: Record<string, string> = {
-    'Data Integrity': 'DataIntegrity',
-    'Nominal Cell Capacity (1st cell)': 'NominalCellCapacity1stCell',
-    'Nominal Cell Voltage (1st cell)': 'NominalCellVoltage1stCell',
-    'Estimated Battery Life': 'EstimatedBatteryLife',
-    'Estimated Average Current': 'EstimatedAverageCurrent'
-  };
+// Function to transform scraped keys to exact database column names using mapping database
+async function transformKeyToDatabaseColumn(key: string, sectionName?: string, deviceId?: string): Promise<string> {
+  // Use the mapping database to get transformed name, fallback to default transformation
+  const transformed = await nameMappingDB.getTransformedName(
+    'column',
+    key,
+    deviceId,
+    sectionName,
+    (name: string) => {
+      // Special case mapping for known problematic keys
+      const specialMappings: Record<string, string> = {
+        'Data Integrity': 'DataIntegrity',
+        'Nominal Cell Capacity (1st cell)': 'NominalCellCapacity1stCell',
+        'Nominal Cell Voltage (1st cell)': 'NominalCellVoltage1stCell',
+        'Estimated Battery Life': 'EstimatedBatteryLife',
+        'Estimated Average Current': 'EstimatedAverageCurrent'
+      };
 
-  if (specialMappings[key]) {
-    return specialMappings[key];
-  }
+      if (specialMappings[name]) {
+        return specialMappings[name];
+      }
 
-  // Default transformation: remove all spaces and special characters
-  return key
-    .replace(/\s+/g, '') // Remove spaces
-    .replace(/\([^)]*\)/g, '') // Remove parenthetical content
-    .replace(/[^a-zA-Z0-9]/g, ''); // Keep only alphanumeric
+      // Default transformation: remove spaces and special characters, keep original case
+      return name
+        .replace(/\s+/g, '') // Remove spaces
+        .replace(/\([^)]*\)/g, '') // Remove parenthetical content
+        .replace(/[^a-zA-Z0-9]/g, ''); // Keep only alphanumeric (preserve case)
+    }
+    );
+
+    return transformed;
 }
 
-// Generic function to save data to any section table with UUID primary keys
+// Generic function to save data to any section table with UUID primary keys (consistent with BaseScraper)
 async function saveToSectionTable(tableName: string, data: Record<string, string>): Promise<boolean> {
-  const connection = await require('mysql2/promise').createConnection({
-    host: process.env.DB_HOST || 'localhost',
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    database: process.env.DB_NAME || 'spec2',
-    port: parseInt(process.env.DB_PORT || '3306'),
-  });
+  const connection = await pool.getConnection();
 
   try {
-    // Step 1: Extract the UUID and original device ID properly
-    const deviceUuid = data.device_uuid || data.deviceId; // UUID from devices table
-    const originalDeviceId = data.deviceId; // Original web device ID
+    // Step 1: Extract the UUID and original item ID properly
+    const itemUuid = data.item_uuid || data.device_uuid || data.itemId; // UUID from items table or device_uuid
+    const originalItemId = data.itemId || data.deviceId; // Original web item ID
 
-    // Step 2: Transform column names (use UUID as primary key, remove redundant device_uuid)
+    // Step 2: Transform column names (use UUID as primary key, consistent with BaseScraper)
     const transformedData: Record<string, string> = {
-      id: deviceUuid, // Use UUID as primary key like devices table
-      deviceId: originalDeviceId // Keep original web device ID
+      id: itemUuid, // Use UUID as primary key
+      itemId: originalItemId, // Keep original web item ID
+      itemType: data.itemType || 'device' // Add type identifier
     };
 
     const columnMappings: Record<string, string> = {}; // Store mapping for logging
 
     for (const [key, value] of Object.entries(data)) {
-      if (key !== 'deviceId') { // Don't transform deviceId, use UUID for id
-        const transformedKey = transformKeyToDatabaseColumn(key);
+      if (key !== 'itemId' && key !== 'item_uuid' && key !== 'device_uuid' && key !== 'deviceId') { // Don't transform these special fields
+        const transformedKey = await transformKeyToDatabaseColumn(key, tableName, itemUuid);
         transformedData[transformedKey] = value;
         columnMappings[key] = transformedKey;
       }
     }
 
-    console.log(`🔄 Column transformations for ${tableName}:`);
-    Object.entries(columnMappings).forEach(([orig, transformed]) => {
-      console.log(`   "${orig}" → "${transformed}"`);
-    });
+    // Column transformations completed
 
     // Step 2: Check if table exists, create it if not
     const [tables] = await connection.execute(`SHOW TABLES LIKE '${tableName}'`);
 
     if ((tables as any[]).length === 0) {
-      console.log(`📋 Table '${tableName}' does not exist, creating it...`);
-
-      // Create table with UUID primary key consistent with devices table
+      // Create table with UUID primary key consistent with BaseScraper
       await connection.execute(`
         CREATE TABLE \`${tableName}\` (
           id VARCHAR(36) PRIMARY KEY,
-          deviceId VARCHAR(50) NOT NULL COMMENT 'Original web device ID',
+          itemId VARCHAR(50) NOT NULL COMMENT 'Original web item ID',
+          itemType VARCHAR(20) NOT NULL COMMENT 'Type of scraped item',
           createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
           updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
         ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
       `);
 
-      console.log(`✅ Created table '${tableName}' with UUID primary key`);
     } else {
       // Table exists - check if it has timestamp columns and UUID primary key
       const [existingColumns] = await connection.execute(`DESCRIBE \`${tableName}\``);
@@ -130,8 +153,6 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
       );
 
       if (hasAutoIncrement) {
-        console.log(`🔄 Upgrading legacy table '${tableName}' to UUID primary key...`);
-
         try {
           // Rename old table and create new UUID-based table
           await connection.execute(`RENAME TABLE \`${tableName}\` TO \`${tableName}_legacy\``);
@@ -139,15 +160,14 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
           await connection.execute(`
             CREATE TABLE \`${tableName}\` (
               id VARCHAR(36) PRIMARY KEY,
-              deviceId VARCHAR(50) NOT NULL COMMENT 'Original web device ID',
+              itemId VARCHAR(50) NOT NULL COMMENT 'Original web item ID',
+              itemType VARCHAR(20) NOT NULL COMMENT 'Type of scraped item',
               createdAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
               updatedAt TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
             ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
           `);
 
-          console.log(`✅ Upgraded table '${tableName}' with UUID primary key`);
         } catch (upgradeError) {
-          console.warn(`⚠️ Could not upgrade legacy table '${tableName}':`, upgradeError);
           // Continue with existing table structure if upgrade fails
         }
       }
@@ -162,7 +182,6 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
 
     for (const columnName in transformedData) {
       if (!existingColumnNames.includes(columnName.toLowerCase())) {
-        console.log(`📝 Column '${columnName}' does not exist in '${tableName}', adding it...`);
 
         // Add column with appropriate data type based on content
         const sampleValue = transformedData[columnName];
@@ -186,43 +205,48 @@ async function saveToSectionTable(tableName: string, data: Record<string, string
             ADD COLUMN \`${columnName}\` ${columnType} NULL
           `);
 
-          console.log(`✅ Added column '${columnName}' (${columnType}) to '${tableName}'`);
         } catch (alterError) {
-          console.warn(`⚠️ Could not add column '${columnName}' to '${tableName}':`, alterError);
           // Continue without this column
           delete transformedData[columnName];
         }
       }
     }
 
-    // Step 4: Insert the data
+    // Step 4: Insert the data - sanitize values to prevent undefined
     const columns = Object.keys(transformedData);
-    if (columns.length <= 1) { // Only deviceId, nothing else to save
-      console.log(`⚠️ No specification data to save for '${tableName}' (only deviceId)`);
+    if (columns.length <= 3) { // Only id, itemId, itemType, nothing else to save
       return true;
     }
 
+    // Sanitize values - ensure no undefined values (MySQL doesn't accept undefined in bind parameters)
+    const values = columns.map(col => {
+      const value = transformedData[col];
+      return value !== undefined ? value : null; // Convert undefined to null
+    });
+
     const placeholders = columns.map(() => '?').join(', ');
-    const values = columns.map(col => transformedData[col]);
 
     const sql = `INSERT INTO \`${tableName}\` (${columns.map(c => `\`${c}\``).join(', ')})
                  VALUES (${placeholders})
                  ON DUPLICATE KEY UPDATE updatedAt = CURRENT_TIMESTAMP`;
 
     const [result] = await connection.execute(sql, values);
-    console.log(`✅ Saved data to ${tableName} table (ID: ${(result as any).insertId})`);
 
     return true;
   } catch (error) {
-    console.error(`❌ Failed to save data to ${tableName} table:`, error);
-    console.log(`📋 Data attempted for ${tableName}:`, data);
     return false;
   } finally {
-    await connection.end();
+    if (connection) {
+      connection.release();
+    }
   }
 }
 
 export class DeviceScraper extends BaseScraper {
+  private imageService = new DeviceImageService();
+  private featureService = new DeviceFeatureService();
+  private dataService = new DeviceDataService();
+
   constructor() {
     const config: ScraperConfig = {
       type: 'device',
@@ -241,8 +265,10 @@ export class DeviceScraper extends BaseScraper {
       name: deviceData.device_name,
       main_image: deviceData.main_image,
       features: deviceData.features,
-      sections: deviceData.sections
-    };
+      sections: deviceData.sections,
+      notFound: deviceData.notFound,
+      reason: deviceData.reason
+    } as ScrapedData & { notFound?: boolean; reason?: string };
   }
 
   /**
@@ -263,7 +289,6 @@ export class DeviceScraper extends BaseScraper {
       } else {
         fullImageUrl = `${this.baseUrl}/${imageUrl}`;
       }
-      console.log(`Converted relative URL "${imageUrl}" to absolute URL "${fullImageUrl}"`);
     }
 
     try {
@@ -271,7 +296,6 @@ export class DeviceScraper extends BaseScraper {
       const imgDir = path.join(process.cwd(), 'public', 'img');
       if (!fs.existsSync(imgDir)) {
         fs.mkdirSync(imgDir, { recursive: true });
-        console.log('Created public/img directory');
       }
 
       // Use the original filename from the scraped data
@@ -280,34 +304,29 @@ export class DeviceScraper extends BaseScraper {
       const filename = originalFilename;
       const localPath = path.join(imgDir, filename);
 
-      console.log(`Downloading image from ${fullImageUrl} to ${localPath}`);
-
       // Download the image with retry mechanism
       const MAX_RETRIES = 3;
       let response: any = null;
 
       for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
         try {
-          console.log(`Attempting to download image ${fullImageUrl} (attempt ${attempt}/${MAX_RETRIES})`);
           response = await axios.get(fullImageUrl, {
             responseType: 'arraybuffer',
             timeout: 60000, // Increased timeout to 60 seconds
             headers: {
               'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36'
             },
-            httpsAgent: new (require('https').Agent)({
+            httpsAgent: new https.Agent({
               rejectUnauthorized: false
             })
           });
           break; // Success, exit retry loop
         } catch (error: any) {
-          console.warn(`Image download attempt ${attempt} failed:`, error.message);
           if (attempt === MAX_RETRIES) {
             throw error; // Re-throw on final attempt
           }
           // Wait before retry (exponential backoff)
           const delay = 2000 * attempt; // 2s, 4s, 6s
-          console.log(`Waiting ${delay}ms before retry...`);
           await new Promise(resolve => setTimeout(resolve, delay));
         }
       }
@@ -318,13 +337,11 @@ export class DeviceScraper extends BaseScraper {
       } else {
         throw new Error('Failed to get response data after all retry attempts');
       }
-      console.log(`✅ Image downloaded and saved to ${localPath}`);
 
       // Return the web-accessible path
       return `/img/${filename}`;
 
     } catch (error) {
-      console.error(`❌ Failed to download image ${imageUrl}:`, error);
       return imageUrl; // Return original URL if download fails
     }
   }
@@ -338,7 +355,6 @@ export class DeviceScraper extends BaseScraper {
 
     for (let attempt = 1; attempt <= MAX_RETRIES; attempt++) {
       try {
-        console.log(`Scraping device data from: ${deviceUrl} (attempt ${attempt}/${MAX_RETRIES})`);
         const response = await axios.get(deviceUrl, {
           headers: {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36',
@@ -347,7 +363,7 @@ export class DeviceScraper extends BaseScraper {
             'Connection': 'keep-alive'
           },
           timeout: 60000, // Increased timeout to 60 seconds
-          httpsAgent: new (require('https').Agent)({
+          httpsAgent: new https.Agent({
             rejectUnauthorized: false
           })
         });
@@ -356,25 +372,20 @@ export class DeviceScraper extends BaseScraper {
 
         // Download main image if available
         if (deviceData.main_image.src) {
-          console.log(`Processing main image for device ${deviceId}...`);
           const localImagePath = await this.downloadImage(deviceData.main_image.src, deviceId);
           deviceData.main_image.src = localImagePath; // Update to local path
-          console.log(`Updated main image path to: ${localImagePath}`);
         }
 
         return deviceData;
       } catch (error: any) {
-        console.warn(`Device scraping attempt ${attempt} failed:`, error.message);
         lastError = error;
 
         if (attempt === MAX_RETRIES) {
-          console.error('All scraping attempts failed');
           throw new Error(`Failed to scrape device data after ${MAX_RETRIES} attempts: ${error instanceof Error ? error.message : 'Unknown error'}`);
         }
 
         // Wait before retry (exponential backoff)
         const delay = 2000 * attempt; // 2s, 4s, 6s
-        console.log(`Waiting ${delay}ms before retry...`);
         await new Promise(resolve => setTimeout(resolve, delay));
       }
     }
@@ -390,27 +401,37 @@ export class DeviceScraper extends BaseScraper {
       device_name: '',
       main_image: { src: '', alt: '' },
       features: [],
+      gallery: [],
       sections: []
     };
 
+    // Check for "not found" indicators in the page content
+    const pageText = $('body').text().toLowerCase();
+    const hasNotFoundIndicators = pageText.includes('not found') ||
+                                  pageText.includes('no data') ||
+                                  pageText.includes('device not found') ||
+                                  pageText.includes('no specifications') ||
+                                  $('table[style*="width : 98%"]').length === 0;
+
     // Get device name from h1
     const h1 = $('h1').first();
-    console.log('Raw H1 HTML found:', h1.length > 0);
     if (h1.length > 0) {
       const rawText = h1.text();
-      console.log('Raw H1 text:', `"${rawText}"`);
       data.device_name = rawText.trim();
-      console.log('Trimmed H1 text:', `"${data.device_name}"`);
       // Remove "Detailed Tech Specs" from device name if present
       data.device_name = data.device_name.replace(/\s*Detailed Tech Specs\s*$/i, '');
-      console.log('Final device name after cleaning:', `"${data.device_name}"`);
-
-      // Additional validation
-      if (!data.device_name || data.device_name.length === 0) {
-        console.warn('WARNING: Device name is empty after parsing!');
-        data.device_name = 'Unknown Device';
-      }
     }
+
+    // Early detection for obvious "not found" cases
+    if (hasNotFoundIndicators) {
+      data.notFound = true;
+      data.reason = 'Device specifications not available on phonedb.net';
+      data.device_name = 'Device Not Found';
+      return data;
+    }
+
+    // Additional cleanup - remove excessive whitespace and normalize
+    data.device_name = data.device_name.trim().replace(/\s+/g, ' ');
 
     // Get main image (first img in the center-aligned div)
     const mainImgDiv = $('div[style*="text-align : center"]').eq(2);
@@ -470,7 +491,7 @@ export class DeviceScraper extends BaseScraper {
               value = value.slice(0, -((infoIcon.attr('alt') || '').length)).trim();
             }
 
-            if (key && value) {
+            if (key && value && currentSection && currentSection.items) {
               currentSection.items.push({ key, value });
             }
           }
@@ -479,8 +500,21 @@ export class DeviceScraper extends BaseScraper {
     });
 
     // Add the last section if it exists
-    if (currentSection && currentSection.items.length > 0) {
-      data.sections.push(currentSection);
+    if (currentSection !== null) {
+      const section = currentSection as {
+        name: string;
+        items: Array<{ key: string; value: string }>;
+      };
+      if (section.items.length > 0) {
+        data.sections.push(section);
+      }
+    }
+
+    // Final check: If no sections were found, this is likely a "not found" device
+    if (data.sections.length === 0) {
+      data.notFound = true;
+      data.reason = 'No specification data available for this device';
+      data.device_name = data.device_name || 'Device Not Found';
     }
 
     return data;
@@ -493,144 +527,97 @@ export class DeviceScraper extends BaseScraper {
       device_name: scrapedData.name,
       main_image: scrapedData.main_image || { src: '', alt: '' },
       features: scrapedData.features || [],
-      sections: scrapedData.sections
+      gallery: [], // Gallery not available in base ScrapedData format
+      sections: scrapedData.sections || []
     };
 
     return this.saveDeviceToDatabase(deviceData, itemId);
   }
 
-  // Internal method for saving device data (original implementation)
-  private async saveDeviceToDatabase(deviceData: DeviceData, deviceId: string): Promise<any> {
+  // Refactored method using services - clean and maintainable
+  async saveDeviceToDatabase(deviceData: DeviceData, deviceId: string): Promise<any> {
     try {
-      // Validate required data
-      if (!deviceData.device_name || deviceData.device_name.trim() === '') {
-        throw new Error('Device name is required and cannot be empty');
-      }
+      // Step 1: Validate and prepare device data
+      const validatedData = this.prepareDeviceData(deviceData, deviceId);
 
-      if (!deviceData.sections || deviceData.sections.length === 0) {
-        throw new Error('Device specs data is required');
-      }
+      // Step 2: Save device record using DeviceDataService
+      const device = await this.dataService.saveDeviceRecord(deviceId, validatedData);
 
-      // Convert sections to specs string
-      const specsString = deviceData.sections
-        .map(section =>
-          `${section.name}:\n${section.items.map(item => `  ${item.key}: ${item.value}`).join('\n')}`
-        )
-        .join('\n\n');
+      // Get the UUID from the created device record for foreign key relationships
+      const deviceUuid = device.id;
 
-      // Extract brand and model from device name or use defaults
-      const cleanedName = deviceData.device_name.trim();
-      const nameParts = cleanedName.split(' ');
-      const brand = nameParts[0] || 'Unknown';
-      const model = nameParts.slice(1).join(' ') || cleanedName;
+      // Step 3: Save features using DeviceFeatureService (use UUID, not string deviceId)
+      await this.saveDeviceFeatures(deviceData.features, deviceUuid);
 
-      console.log(`DEBUG saveToDatabase:`, {
-        deviceName: `"${cleanedName}"`,
-        sectionsCount: deviceData.sections.length,
-        brand: `"${brand}"`,
-        model: `"${model}"`,
-        specsStringLength: specsString.length,
-        specsString: specsString.substring(0, 100) + '...',
-        imageUrl: `"${deviceData.main_image.src || ''}"`
-      });
-
-      // USE DETERMINISTIC UUID BASED ON type and itemId - CONSISTENT WITH OTHER SCRAPERS
-      const deterministicUuid = this.generateDeterministicUuid(deviceId);
-      console.log(`🔗 Device ID "${deviceId}" maps to deterministic UUID: "${deterministicUuid}" (using type_itemId format)`);
-
-      // Ensure database tables exist before saving
-      try {
-        // Force synchronous table initialization
-        await new Promise(resolve => setTimeout(resolve, 100)); // Small delay
-      } catch (initError) {
-        console.warn('⚠️ Table initialization may not be complete:', initError);
-      }
-
-      // Create or update device with the deterministic UUID as primary key
-      const device = await createDeviceWithId(deterministicUuid, {
-        deviceId: deviceId, // Original deviceId from URL parameter
-        name: cleanedName,
-        brand,
-        model,
-        specs: specsString,
-        imageUrl: deviceData.main_image.src || ''
-      });
-
-      console.log(`✅ Device ${cleanedName} saved with consistent ID: ${device.id} (from deviceId: ${deviceId})`);
-
-      // Save features to database
-      console.log(`🔍 DEBUG: About to save ${deviceData.features?.length || 0} features for deviceId: ${deterministicUuid}`);
-      if (deviceData.features && deviceData.features.length > 0) {
-        try {
-          const featuresToSave = deviceData.features.map(f => ({
-            deviceId: deterministicUuid,
-            src: f.src,
-            alt: f.alt,
-            title: f.title
-          }));
-          console.log(`🔍 DEBUG: Features to save:`, featuresToSave.slice(0, 3)); // Log first 3 features
-          const featuresSaved = await deviceFeaturesDB.saveDeviceFeatures(deterministicUuid, featuresToSave);
-          console.log(`✅ Saved ${featuresSaved} features for device ${deterministicUuid}`);
-        } catch (featuresError) {
-          console.error(`❌ Failed to save features for device ${deterministicUuid}:`, featuresError);
-          throw featuresError;
-        }
-      } else {
-        console.log(`⚠️ No features to save for device ${deterministicUuid}`);
-      }
-
-      // Save specifications to section tables (WITHOUT deviceName/brand/model - these belong only in devices table)
-      console.log(`🔍 DEBUG: About to process ${deviceData.sections?.length || 0} sections for deviceId: ${deviceId}`);
-      if (deviceData.sections && deviceData.sections.length > 0) {
-        try {
-          let totalSpecsSaved = 0;
-          for (const section of deviceData.sections) {
-            if (section && section.name && section.items && Array.isArray(section.items) && section.items.length > 0) {
-              const tableName = sectionNameToTableName(section.name);
-              console.log(`📋 Processing section "${section.name}" -> table "${tableName}" with ${section.items.length} items`);
-
-              // Type assertion to ensure TypeScript knows the type
-              const sectionItems = section.items as Array<{ key: string; value: string }>;
-
-              // Build data object for this section (consistent with devices table schema)
-              const sectionData: Record<string, string> = {
-                deviceId: deviceId, // Original web device ID (like "2")
-                device_uuid: deterministicUuid // UUID foreign key reference to devices.id
-              };
-
-              // Add all specification items as individual columns
-              for (const item of section.items) {
-                sectionData[item.key] = item.value;
-              }
-
-              try {
-                const saved = await saveToSectionTable(tableName, sectionData);
-                if (saved) {
-                  const itemsCount = section.items.length;
-                  totalSpecsSaved += itemsCount;
-                  console.log(`✅ Saved ${itemsCount} specs to ${tableName}`);
-                }
-              } catch (sectionError) {
-                console.error(`❌ Failed to save section "${section.name}" to table "${tableName}":`, sectionError);
-                // Continue with other sections
-              }
-            } else {
-              console.log(`⚠️ Section "${section?.name || 'Unknown'}" has no items - skipping`);
-            }
-          }
-          console.log(`🎯 Total specifications saved to section tables: ${totalSpecsSaved}`);
-        } catch (specsError) {
-          console.error(`❌ Failed to save specifications for device ${deterministicUuid}:`, specsError);
-          throw specsError;
-        }
-      } else {
-        console.log(`⚠️ No sections to save for device ${deterministicUuid}`);
-      }
+      // Step 4: Save section specifications using BaseScraper (use UUID, not string deviceId)
+      await this.saveSectionSpecifications(deviceData.sections, deviceUuid);
 
       return device;
     } catch (error) {
-      console.error('Error saving to database:', error);
       throw error;
     }
+  }
+
+  /**
+   * Prepare and validate device data
+   */
+  private prepareDeviceData(deviceData: DeviceData, deviceId: string): DeviceRecord {
+    // Validate device name
+    let deviceName = deviceData.device_name?.trim() || '';
+    if (!deviceName) {
+      deviceName = `Unknown Device ${deviceId}`;
+    }
+
+    // Convert sections to specs string
+    const specsString = this.dataService.sectionsToSpecsString(deviceData.sections || []);
+
+    // Extract brand and model
+    const { brand, model } = this.dataService.extractBrandAndModel(deviceName);
+
+    return {
+      deviceId,
+      name: deviceName,
+      brand,
+      model,
+      specs: specsString,
+      imageUrl: deviceData.main_image?.src || ''
+    };
+  }
+
+  /**
+   * Save device features using DeviceFeatureService
+   */
+  private async saveDeviceFeatures(features: DeviceData['features'], deviceId: string): Promise<void> {
+    if (!features || features.length === 0) {
+      return;
+    }
+
+    try {
+      const validatedFeatures = this.featureService.validateFeatureData(features);
+      const featuresSaved = await this.featureService.saveDeviceFeatures(deviceId, validatedFeatures);
+    } catch (error) {
+      throw error;
+    }
+  }
+
+  /**
+   * Save section specifications using BaseScraper
+   */
+  private async saveSectionSpecifications(sections: DeviceData['sections'], deviceId: string): Promise<void> {
+    if (!sections || sections.length === 0) {
+      return;
+    }
+
+    // Convert sections to ScrapedData format for BaseScraper
+    // Use a placeholder name since BaseScraper requires a non-empty name
+    const scrapedData: ScrapedData = {
+      name: `Device-${deviceId}`, // Placeholder name for validation
+      main_image: { src: '', alt: '' }, // Not needed for section saving
+      features: [], // Not needed for section saving
+      sections: sections
+    };
+
+    // Use BaseScraper to save sections (this handles table creation and data insertion)
+    await super.saveToDatabase(scrapedData, deviceId);
   }
 }

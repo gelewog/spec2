@@ -417,7 +417,7 @@ const Header = () => {
               </div>
 
               <div className="grid grid-cols-2 gap-6">
-                {menu.submenu.featured.map((brand) => (
+                {menu.submenu.featured.map((brand: any) => (
                   <a
                     key={brand.name}
                     href={brand.href}
@@ -467,7 +467,7 @@ const Header = () => {
                 Browse Categories
               </h3>
               <div className="space-y-4">
-                {menu.submenu.categories.map((category) => (
+                {menu.submenu.categories.map((category: any) => (
                   <a
                     key={category.name}
                     href={category.href}
@@ -525,7 +525,7 @@ const Header = () => {
                 Latest Updates
               </h3>
               <div className="space-y-4">
-                {menu.submenu.latest.map((item) => (
+                {menu.submenu.latest.map((item: any) => (
                   <a
                     key={item.name}
                     href={item.href}
@@ -573,7 +573,7 @@ const Header = () => {
                 Phone Categories
               </h3>
               <div className="grid grid-cols-2 gap-6">
-                {menu.submenu.categories.map((category) => (
+                {menu.submenu.categories.map((category: any) => (
                   <a
                     key={category.name}
                     href={category.href}
@@ -635,7 +635,7 @@ const Header = () => {
                 Comparison Tools
               </h3>
               <div className="grid gap-6">
-                {menu.submenu.tools.map((tool) => (
+                {menu.submenu.tools.map((tool: any) => (
                   <a
                     key={tool.name}
                     href={tool.href}
@@ -690,7 +690,7 @@ const Header = () => {
                 Popular Comparisons
               </h3>
               <div className="space-y-4">
-                {menu.submenu.popular.map((comparison) => (
+                {menu.submenu.popular.map((comparison: any) => (
                   <a
                     key={comparison.name}
                     href={comparison.href}
@@ -730,7 +730,7 @@ const Header = () => {
                 News & Reviews
               </h3>
               <div className="grid grid-cols-2 gap-6">
-                {menu.submenu.sections.map((section) => (
+                {menu.submenu.sections.map((section: any) => (
                   <a
                     key={section.name}
                     href={section.href}
@@ -776,7 +776,7 @@ const Header = () => {
                 Trending Now
               </h3>
               <div className="space-y-6">
-                {menu.submenu.trending.map((article, idx) => (
+                {menu.submenu.trending.map((article: any, idx: any) => (
                   <div key={idx} className="group cursor-pointer">
                     <div className="flex items-start gap-3 mb-2">
                       <div className={`w-2 h-2 mt-2 rounded-full ${isDark ? 'bg-blue-400' : 'bg-blue-600'}`}></div>
@@ -820,7 +820,7 @@ const Header = () => {
           </div>
 
           <div className="grid grid-cols-2 gap-8">
-            {menu.submenu.learn.map((resource) => (
+            {menu.submenu.learn.map((resource: any) => (
               <a
                 key={resource.name}
                 href={resource.href}

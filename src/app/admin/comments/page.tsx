@@ -1,24 +1,22 @@
 "use client";
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import { useTheme } from '@/lib/theme-context';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
   MessageSquare, User, Calendar, Filter, Search, MoreVertical,
-  CheckCircle, XCircle, AlertTriangle, Trash2, Edit, Reply,
-  Eye, Clock, MessageCircle, ThumbsUp, ThumbsDown,
-  ChevronDown, RefreshCw, Download, Mail, Globe,
-  Smartphone, Monitor, Tablet, Laptop, ExternalLink
+  CheckCircle, AlertTriangle, Trash2, Edit, Reply,
+  Eye, Clock, MessageCircle, RefreshCw, Download, Globe,
+  Smartphone
 } from 'lucide-react';
 import {
   DropdownMenu,
@@ -71,7 +69,7 @@ export default function CommentsManagement() {
         ipAddress: "192.168.1.100",
         userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"
       },
-      content: "This phone has excellent camera quality and battery life. The display is vibrant and the performance is smooth. Highly recommended for photography enthusiasts!",
+    content: "This phone has excellent camera quality and battery life. The display is vibrant and the performance is smooth. Highly recommended for photography enthusiasts!",
       contentType: 'device_review',
       postTitle: "Samsung Galaxy S24 Ultra Review",
       postId: 1,
@@ -305,17 +303,17 @@ export default function CommentsManagement() {
   };
 
   return (
-    <div className={`min-h-screen ${isDark ? 'bg-gray-900' : 'bg-gradient-to-br from-white via-gray-50 to-gray-100'} p-6`}>
+    <div className={`min-h-screen ${isDark ? 'bg-gray-900' : 'bg-linear-to-br from-white via-gray-50 to-gray-100'} p-6`}>
       <div className="max-w-8xl mx-auto space-y-6">
         {/* Header */}
         <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-6">
           <div className="space-y-2">
             <div className="flex items-center gap-3">
-              <div className="p-3 bg-gradient-to-br from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
+              <div className="p-3 bg-linear-to-br from-blue-600 to-indigo-600 rounded-2xl shadow-lg">
                 <MessageSquare className="w-8 h-8 text-white" />
               </div>
               <div>
-                <h1 className="text-4xl font-bold bg-gradient-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
+                <h1 className="text-4xl font-bold bg-linear-to-r from-blue-600 to-indigo-600 bg-clip-text text-transparent">
                   Comments Management
                 </h1>
                 <p className={`text-lg mt-1 ${isDark ? 'text-gray-400' : 'text-gray-600'}`}>Moderate and manage user comments and reviews</p>
@@ -336,7 +334,7 @@ export default function CommentsManagement() {
 
         {/* Statistics Cards */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-6">
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-blue-500 to-blue-600 text-white">
+          <Card className="border-0 shadow-lg bg-linear-to-br from-blue-500 to-blue-600 text-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -348,7 +346,7 @@ export default function CommentsManagement() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-yellow-500 to-orange-600 text-white">
+          <Card className="border-0 shadow-lg bg-linear-to-br from-yellow-500 to-orange-600 text-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -360,7 +358,7 @@ export default function CommentsManagement() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-green-500 to-emerald-600 text-white">
+          <Card className="border-0 shadow-lg bg-linear-to-br from-green-500 to-emerald-600 text-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -372,7 +370,7 @@ export default function CommentsManagement() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-red-500 to-pink-600 text-white">
+          <Card className="border-0 shadow-lg bg-linear-to-br from-red-500 to-pink-600 text-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -384,7 +382,7 @@ export default function CommentsManagement() {
             </CardContent>
           </Card>
 
-          <Card className="border-0 shadow-lg bg-gradient-to-br from-gray-500 to-slate-600 text-white">
+          <Card className="border-0 shadow-lg bg-linear-to-br from-gray-500 to-slate-600 text-white">
             <CardContent className="p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -412,7 +410,7 @@ export default function CommentsManagement() {
               </div>
               <div className="flex gap-2 flex-wrap">
                 <Select value={statusFilter} onValueChange={setStatusFilter}>
-                  <SelectTrigger className={`w-[140px] h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
+                  <SelectTrigger className={`w-35 h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
                     <Filter className="w-4 h-4 mr-2" />
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
@@ -426,7 +424,7 @@ export default function CommentsManagement() {
                 </Select>
 
                 <Select value={contentTypeFilter} onValueChange={setContentTypeFilter}>
-                  <SelectTrigger className={`w-[160px] h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
+                  <SelectTrigger className={`w-40 h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
                     <MessageSquare className="w-4 h-4 mr-2" />
                     <SelectValue placeholder="Content Type" />
                   </SelectTrigger>
@@ -438,7 +436,7 @@ export default function CommentsManagement() {
                 </Select>
 
                 <Select value={dateRangeFilter} onValueChange={setDateRangeFilter}>
-                  <SelectTrigger className={`w-[140px] h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
+                  <SelectTrigger className={`w-35 h-12 ${isDark ? 'bg-gray-800 border-gray-700 text-white' : 'bg-white/50 border-gray-200 text-gray-900'}`}>
                     <Calendar className="w-4 h-4 mr-2" />
                     <SelectValue placeholder="Date Range" />
                   </SelectTrigger>
@@ -630,7 +628,7 @@ export default function CommentsManagement() {
                 <div className="flex items-start gap-6 pb-6 border-b">
                   <Avatar className="w-16 h-16 ring-4 ring-blue-100 shadow-lg">
                     <AvatarImage src={viewingComment.author.avatar} />
-                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-xl">
+                    <AvatarFallback className="bg-linear-to-br from-blue-500 to-indigo-600 text-white text-xl">
                       {viewingComment.author.name.split(' ').map(n => n[0]).join('')}
                     </AvatarFallback>
                   </Avatar>
@@ -779,7 +777,7 @@ export default function CommentsManagement() {
                     <span className={`font-medium ${isDark ? 'text-white' : 'text-gray-900'}`}>{viewingComment.author.name}</span>
                     <span className={`text-sm ${isDark ? 'text-gray-500' : 'text-gray-500'}`}>said:</span>
                   </div>
-                  <p className={`italic ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>"{viewingComment.content}"</p>
+                  <p className={`italic ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>&quot;{viewingComment.content}&quot;</p>
                 </div>
 
                 <form className="space-y-4">

@@ -84,7 +84,7 @@ export async function getScrapingLogs(filters: {
       type,
       level,
       source,
-      limit = 50,
+    limit = 20,
       offset = 0,
       startDate,
       endDate
@@ -92,7 +92,7 @@ export async function getScrapingLogs(filters: {
 
     // Build query with filters
     let query = 'SELECT * FROM scraping_logs WHERE 1=1';
-    let params: any[] = [];
+    const params: any[] = [];
 
     if (type) {
       query += ' AND type = ?';

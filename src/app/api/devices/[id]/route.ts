@@ -77,7 +77,7 @@ export async function GET(
     }
 
     // Parse specs into sections (reverse engineer from stored format)
-    let sections: Array<{name: string, itemsCount: number, preview: Array<{key: string, value: string}>}> = [];
+    const sections: Array<{name: string, itemsCount: number, preview: Array<{key: string, value: string}>}> = [];
     try {
       if (device.specs) {
         const specsLines = device.specs.split('\n');

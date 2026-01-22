@@ -530,7 +530,7 @@ export default function ModernBrandsPage() {
   const [selectedBrands, setSelectedBrands] = useState<number[]>([]);
 
   const filteredAndSortedBrands = useMemo(() => {
-    let filtered = brands.filter((brand) => {
+    const filtered = brands.filter((brand) => {
       const matchesSearch = brand.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            brand.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
                            brand.tags.some(tag => tag.toLowerCase().includes(searchQuery.toLowerCase()));
