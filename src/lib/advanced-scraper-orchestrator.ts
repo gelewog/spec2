@@ -63,6 +63,11 @@ export class AdvancedScraperOrchestrator {
     let attempts = 0;
 
     try {
+      // Check if interrupted before starting
+      if (this.isInterrupted) {
+        throw new Error('Orchestrator interrupted');
+      }
+
       // Track HTTP request
       this.activeHttpRequests++;
       console.log(`🌐 HTTP request started for item ${item}, active requests: ${this.activeHttpRequests}`);
@@ -73,10 +78,15 @@ export class AdvancedScraperOrchestrator {
         return await this.retryInstance.execute(async () => {
           attempts++;
 
+          // Check interruption before each attempt
+          if (this.isInterrupted) {
+            throw new Error('Orchestrator interrupted');
+          }
+
           // Execute with timeout
           const timeoutPromise = new Promise<never>((_, reject) => {
             setTimeout(() => reject(new Error(`Request timeout after ${this.settings.timeout}s`)),
-                       this.settings.timeout * 1000);
+                        this.settings.timeout * 1000);
           });
 
           const scrapingPromise = scraperFn(item);
@@ -97,6 +107,18 @@ export class AdvancedScraperOrchestrator {
       };
     } catch (error: any) {
       const duration = Date.now() - startTime;
+
+      // Handle interruption gracefully
+      if (error.message === 'Orchestrator interrupted') {
+        console.log(`⏸️ Scraping interrupted for item ${item}`);
+        return {
+          success: false,
+          error: 'Interrupted',
+          attempts,
+          duration,
+          timestamp: startTime
+        };
+      }
 
       this.recordMetrics('single_item', { success: false, attempts, duration, error: error.message });
 

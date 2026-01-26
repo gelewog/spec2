@@ -2,9 +2,6 @@
 
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import Prism from 'prismjs';
-import 'prismjs/components/prism-json'; // JSON language support
-import '@/styles/prism-custom.css'; // Custom PrismJS theme
 import { useScrapingContext } from './ScrapingContext';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -164,6 +161,136 @@ import LiveSessionStats from './LiveSessionStats';
 import AdvancedSettingsSection from './AdvancedSettingsSection';
 import QuickTestSection from './QuickTestSection';
 import ConfigurationCard from './ConfigurationCard';
+import ControlPanel from './ControlPanel';
+
+// OPTIMIZED: Memoized header component to prevent unnecessary re-renders
+const ScraperHeader = React.memo<{
+  isDark: boolean;
+  isRunning: boolean;
+  settingsValidation: ValidationResult | null;
+  isSavingSettings: boolean;
+  lastSettingsSaved: Date | null;
+}>(({ isDark, isRunning, settingsValidation, isSavingSettings, lastSettingsSaved }) => {
+  console.log('🔄 ScraperHeader rendered');
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div className="space-y-1">
+          <h1 className={`text-3xl font-bold tracking-tight bg-linear-to-r bg-clip-text text-transparent ${
+            isDark ? 'from-slate-100 to-gray-400' : 'from-gray-900 to-gray-600'
+          }`}>
+            Data Scraper Dashboard
+          </h1>
+          <p className={`${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
+            Professional data extraction and management interface
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <SettingsStatus
+            validation={settingsValidation}
+            isSaving={isSavingSettings}
+            lastSaved={lastSettingsSaved}
+            isDark={isDark}
+          />
+          <Badge
+            variant={isRunning ? "default" : "outline"}
+            className={`px-4 py-2 rounded-full ${
+              isRunning ? 'bg-linear-to-r from-green-500 to-emerald-600' : 'border-gray-300'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <div className={`h-2.5 w-2.5 rounded-full ${
+                isRunning ? 'bg-white animate-pulse' : 'bg-gray-400'
+              }`} />
+              <span className="font-semibold">{isRunning ? 'Active Session' : 'Ready'}</span>
+            </div>
+          </Badge>
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant="ghost" size="icon" className="rounded-full">
+                  <Info className="h-5 w-5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>Real-time scraping dashboard</p>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+        </div>
+      </div>
+      <Separator className={`bg-linear-to-r from-transparent to-transparent ${
+        isDark ? 'via-slate-700' : 'via-gray-200'
+      }`} />
+    </div>
+  );
+}, (prevProps, nextProps) => {
+  // Custom compare function - only re-render if these specific props change
+  return (
+    prevProps.isDark === nextProps.isDark &&
+    prevProps.isRunning === nextProps.isRunning &&
+    prevProps.isSavingSettings === nextProps.isSavingSettings &&
+    prevProps.lastSettingsSaved?.getTime() === nextProps.lastSettingsSaved?.getTime() &&
+    JSON.stringify(prevProps.settingsValidation) === JSON.stringify(nextProps.settingsValidation)
+  );
+});
+
+ScraperHeader.displayName = 'ScraperHeader';
+
+// OPTIMIZED: Memoized session stats component
+const SessionStatsDisplay = React.memo<{
+  isDark: boolean;
+  sessionData: any;
+  statusCounts: any;
+  allSuccessful: boolean;
+  settings: any;
+  delay: number;
+}>(({ isDark, sessionData, statusCounts, allSuccessful, settings, delay }) => {
+  console.log('🔄 SessionStatsDisplay rendered');
+
+  return (
+    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+      <MetricCard
+        label="Processed"
+        value={sessionData.processedItems.toLocaleString()}
+        icon={Database}
+        variant="blue"
+      />
+      <MetricCard
+        label="Successful"
+        value={sessionData.successfulItems.toLocaleString()}
+        icon={CheckCircle}
+        variant="success"
+      />
+      <MetricCard
+        label="Failed"
+        value={sessionData.failedItems.toLocaleString()}
+        icon={XCircle}
+        variant="destructive"
+      />
+      <MetricCard
+        label="Active Workers"
+        value={sessionData.activeWorkers}
+        icon={Zap}
+        variant="purple"
+      />
+    </div>
+  );
+}, (prevProps, nextProps) => {
+  // Only re-render if session data actually changed
+  return (
+    prevProps.isDark === nextProps.isDark &&
+    prevProps.sessionData.processedItems === nextProps.sessionData.processedItems &&
+    prevProps.sessionData.successfulItems === nextProps.sessionData.successfulItems &&
+    prevProps.sessionData.failedItems === nextProps.sessionData.failedItems &&
+    prevProps.sessionData.activeWorkers === nextProps.sessionData.activeWorkers &&
+    JSON.stringify(prevProps.statusCounts) === JSON.stringify(nextProps.statusCounts) &&
+    prevProps.allSuccessful === nextProps.allSuccessful
+  );
+});
+
+SessionStatsDisplay.displayName = 'SessionStatsDisplay';
 
 // ============================================================================
 // CUSTOM HOOK: DIRECT RANGE ACCESSOR (FIXED - prevents infinite loops)
@@ -312,25 +439,19 @@ interface QuickScrapingActionsSectionProps {
   };
 }
 
-const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = ({
+const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = React.memo(({
   isDark,
   selectedScrapingType,
   setSelectedScrapingType,
   updateScrapedData,
   databaseStats
 }) => {
+  console.log('🔄 QuickScrapingActionsSection rendered');
   const { state: scrapingState, actions: scrapingActions } = useScrapingContext();
   const scrapingManager = getScrapingManager();
   const isMountedRef = useRef(true);
   const [operationInProgress, setOperationInProgress] = useState<'start' | 'pause' | 'resume' | 'stop' | null>(null);
 
-  // Initialize PrismJS
-  useEffect(() => {
-    // Ensure PrismJS is properly loaded
-    if (typeof window !== 'undefined' && Prism) {
-      Prism.highlightAll();
-    }
-  }, []);
 
   useRangeAccessor(selectedScrapingType, databaseStats);
 
@@ -449,24 +570,6 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
     `Test ${selectedScrapingType.label.toLowerCase().slice(0, -1)} ID`,
   [selectedScrapingType.label]);
 
-  // Helper to check if range data exists for current type
-  const hasCurrentRangeData = React.useMemo(() => {
-    if (!databaseStats?.ranges) return false;
-
-    const typeToRangeKey: Record<string, string> = {
-      'devices': 'device',
-      'repository': 'repository',
-      'opsys': 'opsys',
-      'processor': 'processor',
-      'vendor': 'vendor'
-    };
-
-    const rangeKey = typeToRangeKey[selectedScrapingType.type] || selectedScrapingType.type;
-    const rangeData = databaseStats.ranges[rangeKey as keyof typeof databaseStats.ranges];
-
-    return !!rangeData;
-  }, [databaseStats, selectedScrapingType.type]);
-
   const handleTestSingleDevice = useCallback(async () => {
     if (!singleDeviceTestId || isTestingDevice) return;
     const testId = parseInt(singleDeviceTestId);
@@ -531,6 +634,7 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
     }
   }, [singleDeviceTestId, isTestingDevice, selectedScrapingType]);
 
+  // OPTIMIZED: More aggressive memoization for session data
   const sessionData = React.useMemo(() => {
     const contextSession = scrapingState.session;
 
@@ -559,11 +663,43 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
       totalItems: contextSession.totalItems || 0,
       concurrentRequests: contextSession.concurrentRequests || concurrentRequests
     };
-  }, [scrapingState.session, concurrentRequests]);
+  }, [
+    scrapingState.session?.currentItemId,
+    scrapingState.session?.processedItems,
+    scrapingState.session?.successfulItems,
+    scrapingState.session?.failedItems,
+    scrapingState.session?.isPaused,
+    scrapingState.session?.sessionId,
+    scrapingState.session?.activeWorkers,
+    scrapingState.session?.totalItems,
+    scrapingState.session?.concurrentRequests,
+    concurrentRequests
+  ]);
 
-  const isRunning = scrapingState.session?.isActive || false;
+  // OPTIMIZED: Memoize frequently used boolean values
+  const isRunning = React.useMemo(() =>
+    scrapingState.session?.isActive || false,
+    [scrapingState.session?.isActive]
+  );
 
-  // Calculate status counts from batch progress (debounced)
+  const hasCurrentRangeData = React.useMemo(() => {
+    if (!databaseStats?.ranges) return false;
+
+    const typeToRangeKey: Record<string, string> = {
+      'devices': 'device',
+      'repository': 'repository',
+      'opsys': 'opsys',
+      'processor': 'processor',
+      'vendor': 'vendor'
+    };
+
+    const rangeKey = typeToRangeKey[selectedScrapingType.type] || selectedScrapingType.type;
+    const rangeData = databaseStats.ranges[rangeKey as keyof typeof databaseStats.ranges];
+
+    return !!rangeData;
+  }, [databaseStats?.ranges, selectedScrapingType.type]);
+
+  // OPTIMIZED: More aggressive memoization for status counts
   const statusCounts = React.useMemo(() => {
     const counts = {
       pending: 0,
@@ -583,9 +719,12 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
     }
 
     return counts;
-  }, [scrapingState.session?.batchProgress]);
+  }, [
+    scrapingState.session?.batchProgress?.currentBatch,
+    scrapingState.session?.batchProgress?.batchStatus
+  ]);
 
-  // Calculate if all items in current batch are successful (similar to BatchProgressDisplay)
+  // OPTIMIZED: More aggressive memoization for all successful check
   const allSuccessful = React.useMemo(() => {
     if (!scrapingState.session?.batchProgress) return false;
 
@@ -595,7 +734,14 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
            statusCounts.running === 0 &&
            statusCounts.retrying === 0 &&
            statusCounts.timeout === 0;
-  }, [scrapingState.session?.batchProgress, statusCounts]);
+  }, [
+    scrapingState.session?.batchProgress?.currentBatch?.length,
+    statusCounts.success,
+    statusCounts.failed,
+    statusCounts.running,
+    statusCounts.retrying,
+    statusCounts.timeout
+  ]);
 
   // Auto-clear session when ALL items are done running (for stop dialog)
   // Only stop when the entire session is complete, not just current batch
@@ -761,24 +907,21 @@ const QuickScrapingActionsSection: React.FC<QuickScrapingActionsSectionProps> = 
         }
       }, freshStartMode && hasStoppedSession ? true : false);
 
-      // Update context state - order is important!
-      console.log('🗂️ Updating context state...');
-      scrapingActions.startSession(
-        session.sessionId,
-        totalItems,
-        selectedScrapingType.type,
-        settings.concurrentRequests
-      );
+      // Context state will be updated automatically via manager broadcast
+      // Update settings separately
+      console.log('🗂️ Context state will be updated via manager broadcast...');
 
-      // Small delay to ensure state update propagates
-      await new Promise(resolve => setTimeout(resolve, 10));
-
+      // Small delay to ensure session creation propagates, then update settings
+      await new Promise(resolve => setTimeout(resolve, 50));
       scrapingActions.updateSession({
         concurrentRequests: settings.concurrentRequests,
         settings: settings
       });
 
       console.log('✅ Context state updated, session should now be active');
+
+      // Reset fresh start mode after successful start
+      setFreshStartMode(false);
 
       toast.success(
         `Started scraping with ${settings.concurrentRequests} concurrent requests, ` +
@@ -1023,29 +1166,212 @@ function MetricCard({ label, value, icon: Icon, variant }: MetricCardProps) {
 }
 
 
-// JSONViewer Component with PrismJS highlighting
+// OPTIMIZED: JSONViewer Component with caching and lazy loading
 interface JSONViewerProps {
   data: any;
   isDark: boolean;
 }
 
-const JSONViewer: React.FC<JSONViewerProps> = ({ data, isDark }) => {
-  const jsonString = JSON.stringify(data, null, 2);
+// Cache for highlighted JSON strings
+const highlightCache = new Map<string, string>();
+let prismLoaded = false;
+let prismLoading = false;
 
-  // Use PrismJS to highlight the JSON
-  const highlightedCode = Prism.highlight(jsonString, Prism.languages.json, 'json');
+const JSONViewer: React.FC<JSONViewerProps> = React.memo(({ data, isDark }) => {
+  const [highlightedCode, setHighlightedCode] = React.useState<string>('');
+  const [isLoading, setIsLoading] = React.useState(false);
+
+  const jsonString = React.useMemo(() => JSON.stringify(data, null, 2), [data]);
+
+  React.useEffect(() => {
+    const loadAndHighlight = async () => {
+      // Check cache first
+      const cacheKey = `${jsonString}-${isDark}`;
+      if (highlightCache.has(cacheKey)) {
+        setHighlightedCode(highlightCache.get(cacheKey)!);
+        return;
+      }
+
+      setIsLoading(true);
+
+      try {
+        // Lazy load PrismJS only when needed
+        if (!prismLoaded && !prismLoading) {
+          prismLoading = true;
+
+          // Load PrismJS dynamically
+          await Promise.all([
+            import('prismjs'),
+            import('prismjs/components/prism-json')
+          ]);
+
+          prismLoaded = true;
+          prismLoading = false;
+        }
+
+        // Wait for PrismJS to be available
+        if (!prismLoaded) {
+          await new Promise(resolve => {
+            const checkPrism = () => {
+              if (typeof window !== 'undefined' && (window as any).Prism) {
+                resolve(true);
+              } else {
+                setTimeout(checkPrism, 50);
+              }
+            };
+            checkPrism();
+          });
+        }
+
+        // Use Web Worker for syntax highlighting if available
+        if (typeof window !== 'undefined' && window.Worker) {
+          try {
+            // Create inline worker for JSON highlighting
+            const workerCode = `
+              self.onmessage = function(e) {
+                const { jsonString } = e.data;
+                // Simple JSON highlighting (fallback if Prism not available)
+                const highlighted = jsonString
+                  .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, function (match) {
+                    let cls = 'number';
+                    if (/^"/.test(match)) {
+                      if (/:$/.test(match)) {
+                        cls = 'key';
+                      } else {
+                        cls = 'string';
+                      }
+                    } else if (/true|false/.test(match)) {
+                      cls = 'boolean';
+                    } else if (/null/.test(match)) {
+                      cls = 'null';
+                    }
+                    return '<span class="' + cls + '">' + match + '</span>';
+                  });
+                self.postMessage({ highlighted });
+              };
+            `;
+
+            const blob = new Blob([workerCode], { type: 'application/javascript' });
+            const worker = new Worker(URL.createObjectURL(blob));
+
+            worker.onmessage = (e) => {
+              const { highlighted } = e.data;
+              highlightCache.set(cacheKey, highlighted);
+              setHighlightedCode(highlighted);
+              setIsLoading(false);
+              worker.terminate();
+            };
+
+            worker.postMessage({ jsonString });
+          } catch (error) {
+            // Fallback to main thread highlighting
+            console.warn('Web Worker highlighting failed, using main thread');
+            fallbackHighlight();
+          }
+        } else {
+          fallbackHighlight();
+        }
+
+        function fallbackHighlight() {
+          // Fallback highlighting without PrismJS
+          const highlighted = jsonString
+            .replace(/("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g, (match) => {
+              let cls = 'number';
+              if (/^"/.test(match)) {
+                if (/:$/.test(match)) {
+                  cls = 'key';
+                } else {
+                  cls = 'string';
+                }
+              } else if (/true|false/.test(match)) {
+                cls = 'boolean';
+              } else if (/null/.test(match)) {
+                cls = 'null';
+              }
+              return `<span class="${cls}">${match}</span>`;
+            });
+
+          highlightCache.set(cacheKey, highlighted);
+          setHighlightedCode(highlighted);
+          setIsLoading(false);
+        }
+
+      } catch (error) {
+        console.error('Failed to highlight JSON:', error);
+        // Fallback to plain text
+        highlightCache.set(cacheKey, jsonString);
+        setHighlightedCode(jsonString);
+        setIsLoading(false);
+      }
+    };
+
+    loadAndHighlight();
+  }, [jsonString, isDark]);
+
+  if (isLoading) {
+    return (
+      <div className={`relative ${isDark ? 'dark' : ''}`}>
+        <div className={`overflow-auto max-h-96 rounded-lg ${isDark ? 'bg-gray-900' : 'bg-gray-50'} p-4`}>
+          <div className="flex items-center justify-center py-8">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+            <span className="ml-2 text-sm text-gray-600 dark:text-gray-400">Highlighting JSON...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={`relative ${isDark ? 'dark' : ''}`}>
       <pre className={`overflow-auto max-h-96 rounded-lg ${isDark ? 'bg-gray-900' : 'bg-gray-50'}`}>
         <code
-          className="language-json block p-4 text-sm font-mono leading-relaxed"
+          className="json-highlighter block p-4 text-sm font-mono leading-relaxed"
           dangerouslySetInnerHTML={{ __html: highlightedCode }}
         />
       </pre>
     </div>
   );
-};
+});
+
+JSONViewer.displayName = 'JSONViewer';
+
+// Add CSS styles for JSON highlighting
+const jsonHighlightStyles = `
+  .json-highlighter {
+    font-family: 'Monaco', 'Menlo', 'Ubuntu Mono', monospace;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+  .json-highlighter .key {
+    color: #e06c75;
+    font-weight: 600;
+  }
+  .json-highlighter .string {
+    color: #98c379;
+  }
+  .json-highlighter .number {
+    color: #d19a66;
+  }
+  .json-highlighter .boolean {
+    color: #c678dd;
+    font-weight: 600;
+  }
+  .json-highlighter .null {
+    color: #56b6c2;
+    font-weight: 600;
+  }
+`;
+
+// Inject styles on component mount
+if (typeof document !== 'undefined') {
+  const styleId = 'json-highlighter-styles';
+  if (!document.getElementById(styleId)) {
+    const style = document.createElement('style');
+    style.id = styleId;
+    style.textContent = jsonHighlightStyles;
+    document.head.appendChild(style);
+  }
+}
 
 // Helper functions
 const calculateObjectDepth = (obj: unknown): number => {
@@ -1090,57 +1416,14 @@ const downloadJSON = (data: unknown, filename: string): void => {
   // ============================================================================
   return (
     <div className="space-y-8">
-      {/* HEADER WITH STATUS BAR */}
-      <div className="space-y-4">
-        <div className="flex items-center justify-between">
-          <div className="space-y-1">
-            <h1 className={`text-3xl font-bold tracking-tight bg-linear-to-r bg-clip-text text-transparent ${
-              isDark ? 'from-slate-100 to-gray-400' : 'from-gray-900 to-gray-600'
-            }`}>
-              Data Scraper Dashboard
-            </h1>
-            <p className={`${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
-              Professional data extraction and management interface
-            </p>
-          </div>
-          <div className="flex items-center gap-3">
-            <SettingsStatus
-              validation={settingsValidation}
-              isSaving={isSavingSettings}
-              lastSaved={lastSettingsSaved}
-              isDark={isDark}
-            />
-            <Badge
-              variant={isRunning ? "default" : "outline"}
-              className={`px-4 py-2 rounded-full ${
-                isRunning ? 'bg-linear-to-r from-green-500 to-emerald-600' : 'border-gray-300'
-              }`}
-            >
-              <div className="flex items-center gap-2">
-                <div className={`h-2.5 w-2.5 rounded-full ${
-                  isRunning ? 'bg-white animate-pulse' : 'bg-gray-400'
-                }`} />
-                <span className="font-semibold">{isRunning ? 'Active Session' : 'Ready'}</span>
-              </div>
-            </Badge>
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button variant="ghost" size="icon" className="rounded-full">
-                    <Info className="h-5 w-5" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  <p>Real-time scraping dashboard</p>
-                </TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          </div>
-        </div>
-        <Separator className={`bg-linear-to-r from-transparent to-transparent ${
-          isDark ? 'via-slate-700' : 'via-gray-200'
-        }`} />
-      </div>
+      {/* OPTIMIZED: Memoized header component */}
+      <ScraperHeader
+        isDark={isDark}
+        isRunning={isRunning}
+        settingsValidation={settingsValidation}
+        isSavingSettings={isSavingSettings}
+        lastSettingsSaved={lastSettingsSaved}
+      />
       <div className="grid gap-8 lg:grid-cols-3 relative min-h-screen">
         {/* LEFT COLUMN - MAIN CONTROLS */}
         <div className="lg:col-span-2 space-y-8">
@@ -1208,642 +1491,37 @@ const downloadJSON = (data: unknown, filename: string): void => {
           )}
         </div>
         {/* RIGHT COLUMN - CONTROL PANEL */}
-<div className="space-y-8 sticky top-8 place-self-start">
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5, ease: "easeOut" }}
-  >
-    <Card className={`border-0 shadow-lg rounded-2xl overflow-hidden h-fit ${
-      isDark ? 'bg-slate-900/98 border-slate-700/70' : 'bg-white/98 border-gray-200/70'
-    }`}>
-      <motion.div
-        className={`h-2 ${isDark
-            ? 'bg-linear-to-r from-gray-700 to-gray-900'
-            : 'bg-linear-to-r from-gray-900 to-gray-700'
-        }`}
-        initial={{ scaleX: 0 }}
-        animate={{ scaleX: 1 }}
-        transition={{ duration: 0.6, ease: "easeOut", delay: 0.2 }}
-      />
-      <CardHeader className="pb-6">
-        <CardTitle className="text-xl flex items-center gap-3">
-          <motion.div
-            className="p-2 rounded-xl bg-gray-100 dark:bg-gray-800"
-            whileHover={{ scale: 1.05, rotate: 5 }}
-            transition={{ type: "spring", stiffness: 400, damping: 10 }}
-          >
-            <ZapIcon className="h-5 w-5 text-gray-700 dark:text-gray-300" />
-          </motion.div>
-          Session Controls
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        {isRunning ? (
-          <div className="space-y-4">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, delay: 0.3 }}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <Button
-                size="lg"
-                variant="outline"
-                className="w-full h-14 border-amber-200 bg-amber-50 hover:bg-amber-100 text-amber-700 rounded-xl"
-                onClick={sessionData.isPaused ? handleResume : handlePause}
-                disabled={!isRunning || operationInProgress !== null}
-              >
-                {/* Smart button state based on session and batch progress */}
-                {operationInProgress === 'pause' || (sessionData.isPaused && !allSuccessful) ? (
-                  /* Still pausing or paused but batch still processing */
-                  <>
-                    <motion.div
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                    >
-                      <Loader2 className="h-5 w-5 mr-3" />
-                    </motion.div>
-                    Pausing...
-                  </>
-                ) : sessionData.isPaused && allSuccessful ? (
-                  /* Paused and batch fully completed - show resume button */
-                  <>
-                    <PlayCircle className="h-5 w-5 mr-3" />
-                    Resume Session
-                  </>
-                ) : (
-                  /* Normal pause button */
-                  <>
-                    <PauseCircle className="h-5 w-5 mr-3" />
-                    Pause Session
-                  </>
-                )}
-              </Button>
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.3, delay: 0.4 }}
-              whileHover={{ scale: 1.02 }}
-              whileTap={{ scale: 0.98 }}
-            >
-              <Dialog open={showStopDialog} onOpenChange={setShowStopDialog}>
-  <DialogTrigger asChild>
-    <Button
-      size="lg"
-      variant="destructive"
-      className="w-full h-14 rounded-xl"
-    >
-      <StopCircle className="h-5 w-5 mr-3" />
-      Hentikan Sesi
-    </Button>
-  </DialogTrigger>
-  <AnimatePresence>
-    {showStopDialog && (
-      <DialogContent
-        className={`rounded-2xl max-w-2xl ${isDark ? 'bg-slate-900' : 'bg-white'}`}
-      >
-        <motion.div
-          initial={{ opacity: 0, scale: 0.95, y: 50 }}
-          animate={{ opacity: 1, scale: 1, y: 0 }}
-          exit={{ opacity: 0, scale: 0.95, y: 50 }}
-          transition={{ duration: 0.4, ease: [0.25, 0.1, 0.25, 1] }}
-        >
-          <DialogHeader>
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.1, ease: "easeOut" }}
-            >
-              <DialogTitle className="flex items-center gap-3">
-                <motion.div
-                  initial={{ scale: 0, rotate: -180 }}
-                  animate={{ scale: 1, rotate: 0 }}
-                  transition={{ type: "spring", stiffness: 500, damping: 20, delay: 0.15 }}
-                >
-                  <AlertOctagonIcon className="h-6 w-6 text-red-500" />
-                </motion.div>
-                <span className="text-xl font-bold">Konfirmasi Penghentian Sesi</span>
-              </DialogTitle>
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, x: -20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ duration: 0.3, delay: 0.2, ease: "easeOut" }}
-            >
-              <DialogDescription className="pt-2 text-base">
-                Apakah Anda yakin ingin menghentikan sesi scraping yang sedang berjalan?
-              </DialogDescription>
-            </motion.div>
-          </DialogHeader>
-
-          {/* Session Statistics */}
-          <motion.div
-            className="py-6"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.25, ease: "easeOut" }}
-          >
-            <div className="space-y-4">
-              <h4 className="text-sm font-semibold text-muted-foreground uppercase tracking-wide">
-                Statistik Sesi Saat Ini
-              </h4>
-              <div className="grid grid-cols-2 gap-4">
-                <motion.div
-                  className={`p-4 rounded-xl border ${isDark ? 'bg-slate-800/50 border-slate-700' : 'bg-gray-50 border-gray-200'}`}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <CheckCircle className="h-4 w-4 text-green-500" />
-                    <span className="text-sm font-medium">Berhasil</span>
-                  </div>
-                  <div className="text-2xl font-bold text-green-600">{sessionData.successfulItems}</div>
-                  <div className="text-xs text-muted-foreground">item berhasil diproses</div>
-                </motion.div>
-
-                <motion.div
-                  className={`p-4 rounded-xl border ${isDark ? 'bg-slate-800/50 border-slate-700' : 'bg-gray-50 border-gray-200'}`}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <XCircle className="h-4 w-4 text-red-500" />
-                    <span className="text-sm font-medium">Gagal</span>
-                  </div>
-                  <div className="text-2xl font-bold text-red-600">{sessionData.failedItems}</div>
-                  <div className="text-xs text-muted-foreground">item gagal diproses</div>
-                </motion.div>
-
-                <motion.div
-                  className={`p-4 rounded-xl border ${isDark ? 'bg-slate-800/50 border-slate-700' : 'bg-gray-50 border-gray-200'}`}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Activity className="h-4 w-4 text-blue-500" />
-                    <span className="text-sm font-medium">Diproses</span>
-                  </div>
-                  <div className="text-2xl font-bold text-blue-600">{sessionData.processedItems}</div>
-                  <div className="text-xs text-muted-foreground">dari {sessionData.totalItems} total</div>
-                </motion.div>
-
-                <motion.div
-                  className={`p-4 rounded-xl border ${isDark ? 'bg-slate-800/50 border-slate-700' : 'bg-gray-50 border-gray-200'}`}
-                  whileHover={{ scale: 1.02 }}
-                  transition={{ duration: 0.2 }}
-                >
-                  <div className="flex items-center gap-2 mb-2">
-                    <Server className="h-4 w-4 text-purple-500" />
-                    <span className="text-sm font-medium">Worker Aktif</span>
-                  </div>
-                  <div className="text-2xl font-bold text-purple-600">{sessionData.activeWorkers}</div>
-                  <div className="text-xs text-muted-foreground">konkurensi {sessionData.concurrentRequests}</div>
-                </motion.div>
-              </div>
-            </div>
-          </motion.div>
-
-          {/* Warning Alert */}
-          <motion.div
-            className="py-4"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.3, ease: "easeOut" }}
-          >
-            <Alert variant="destructive" className="border-red-200 bg-red-50 dark:bg-red-950/20 dark:border-red-800">
-              <motion.div
-                initial={{ scale: 0.8, opacity: 0 }}
-                animate={{ scale: 1, opacity: 1 }}
-                transition={{ type: "spring", stiffness: 300, damping: 25, delay: 0.35 }}
-              >
-                <AlertTriangle className="h-5 w-5" />
-              </motion.div>
-              <AlertDescription className="text-sm">
-                <strong>Peringatan:</strong> Menghentikan sesi akan menghentikan proses scraping secara permanen.
-                Data yang sudah berhasil di-scrape akan tetap tersimpan, namun statistik dan progress sesi saat ini akan hilang.
-              </AlertDescription>
-            </Alert>
-          </motion.div>
-
-          {/* Save Progress Option */}
-          <motion.div
-            className="py-4"
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, delay: 0.35, ease: "easeOut" }}
-          >
-            <div className={`p-4 rounded-xl border-2 border-dashed ${isDark ? 'border-slate-600 bg-slate-800/30' : 'border-gray-300 bg-gray-50'}`}>
-              <div className="flex items-center gap-3">
-                <div className={`p-2 rounded-lg ${isDark ? 'bg-blue-900/50' : 'bg-blue-100'}`}>
-                  <Download className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-                </div>
-                <div className="flex-1">
-                  <h5 className="font-medium text-sm">Simpan Progress Sebelum Stop</h5>
-                  <p className="text-xs text-muted-foreground">Unduh laporan progress sesi saat ini</p>
-                </div>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  className="text-xs"
-                  onClick={() => {
-                    // Export session progress to JSON
-                    const exportData = {
-                      sessionId: sessionData.sessionId,
-                      type: selectedScrapingType.type,
-                      exportedAt: new Date().toISOString(),
-                      sessionStats: {
-                        totalItems: sessionData.totalItems,
-                        processedItems: sessionData.processedItems,
-                        successfulItems: sessionData.successfulItems,
-                        failedItems: sessionData.failedItems,
-                        activeWorkers: sessionData.activeWorkers,
-                        concurrentRequests: sessionData.concurrentRequests
-                      },
-                      timeStats: {
-                        startTime: scrapingState.session?.startTime ? new Date(scrapingState.session.startTime).toISOString() : null,
-                        currentTime: new Date().toISOString(),
-                        duration: scrapingState.session?.startTime
-                          ? `${Math.floor((Date.now() - scrapingState.session.startTime) / 60000)} menit ${Math.floor(((Date.now() - scrapingState.session.startTime) % 60000) / 1000)} detik`
-                          : null
-                      },
-                      settings: {
-                        delay: settings.delay,
-                        maxRetries: settings.maxRetries,
-                        timeout: settings.timeout,
-                        concurrentRequests: settings.concurrentRequests,
-                        enableCircuitBreaker: settings.enableCircuitBreaker
-                      }
-                    };
-
-                    const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `scraping-session-${sessionData.sessionId.slice(0, 8)}-${new Date().toISOString().split('T')[0]}.json`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                    URL.revokeObjectURL(url);
-
-                    toast.success('Progress sesi berhasil diekspor');
-                  }}
-                >
-                  <Download className="h-3 w-3 mr-1" />
-                  Ekspor JSON
-                </Button>
-              </div>
-            </div>
-          </motion.div>
-
-          <DialogFooter className="gap-3">
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.4, ease: "easeOut" }}
-              whileHover={{ scale: 1.05, transition: { duration: 0.2 } }}
-              whileTap={{ scale: 0.95, transition: { duration: 0.1 } }}
-            >
-              <Button
-                variant="outline"
-                onClick={() => setShowStopDialog(false)}
-                className="px-6"
-              >
-                Batal
-              </Button>
-            </motion.div>
-            <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.3, delay: 0.45, ease: "easeOut" }}
-              whileHover={{ scale: 1.05, transition: { duration: 0.2 } }}
-              whileTap={{ scale: 0.95, transition: { duration: 0.1 } }}
-            >
-              <Button
-                variant="destructive"
-                onClick={handleStopSession}
-                disabled={operationInProgress === 'stop'}
-                className="px-6 bg-red-600 hover:bg-red-700"
-              >
-                {operationInProgress === 'stop' ? (
-                  <>
-                    <motion.div
-                      animate={{ rotate: 360 }}
-                      transition={{ duration: 1.2, repeat: Infinity, ease: "easeInOut" }}
-                    >
-                      <Loader2 className="h-4 w-4 mr-2" />
-                    </motion.div>
-                    Menghentikan...
-                  </>
-                ) : (
-                  <>
-                    <StopCircle className="h-4 w-4 mr-2" />
-                    Hentikan Sesi
-                  </>
-                )}
-              </Button>
-            </motion.div>
-          </DialogFooter>
-        </motion.div>
-      </DialogContent>
-    )}
-  </AnimatePresence>
-</Dialog>
-            </motion.div>
-          </div>
-        ) : (() => {
-          // Check if there's a stopped session for current type
-          const hasStoppedSession = Array.from(scrapingManager.getAllSessions()).some(
-            s => s.type === selectedScrapingType.type && s.status === SessionState.STOPPED
-          );
-          return (
-            <div className="space-y-4">
-              {hasStoppedSession && (
-                <motion.div
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.4, ease: "easeOut" }}
-                  className={`p-4 border rounded-xl bg-linear-to-br ${
-                    isDark
-                      ? 'from-amber-950/20 to-orange-950/20 border-amber-800/50'
-                      : 'from-amber-50 to-orange-50 border-amber-200/50'
-                  }`}
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex items-center gap-2">
-                      <motion.div
-                        whileHover={{ rotate: 360 }}
-                        transition={{ duration: 0.5, ease: "easeInOut" }}
-                      >
-                        <RefreshCw className={`h-4 w-4 ${isDark ? 'text-amber-400' : 'text-amber-600'}`} />
-                      </motion.div>
-                      <span className={`text-sm font-semibold ${isDark ? 'text-amber-200' : 'text-amber-800'}`}>
-                        Previous Session Found
-                      </span>
-                    </div>
-                    <Badge variant="outline" className="text-xs bg-amber-100 text-amber-700 border-amber-300">
-                      Stopped
-                    </Badge>
-                  </div>
-                  <div className="space-y-3">
-                    <p className={`text-xs ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
-                      Found a stopped session for {selectedScrapingType.label.toLowerCase()}.
-                      Choose how to start:
-                    </p>
-                    <motion.div
-                      className="flex items-center justify-between"
-                      whileHover={{ backgroundColor: isDark ? '#334155' : '#f3f4f6' }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          id="resume-mode"
-                          name="start-mode"
-                          checked={!freshStartMode}
-                          onChange={() => setFreshStartMode(false)}
-                          className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                        />
-                        <label htmlFor="resume-mode" className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-gray-900'}`}>
-                          Resume Session
-                        </label>
-                      </div>
-                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
-                        Continue from last position
-                      </span>
-                    </motion.div>
-                    <motion.div
-                      className="flex items-center justify-between"
-                      whileHover={{ backgroundColor: isDark ? '#334155' : '#f3f4f6' }}
-                      transition={{ duration: 0.2 }}
-                    >
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="radio"
-                          id="fresh-start-mode"
-                          name="start-mode"
-                          checked={freshStartMode}
-                          onChange={() => setFreshStartMode(true)}
-                          className="h-4 w-4 text-blue-600 border-gray-300 focus:ring-blue-500"
-                        />
-                        <label htmlFor="fresh-start-mode" className={`text-sm font-medium ${isDark ? 'text-slate-200' : 'text-gray-900'}`}>
-                          Fresh Start
-                        </label>
-                      </div>
-                      <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-gray-500'}`}>
-                        Reset stats, continue range
-                      </span>
-                    </motion.div>
-                  </div>
-                </motion.div>
-              )}
-              <motion.div
-                initial={{ opacity: 0, scale: 0.95 }}
-                animate={{ opacity: 1, scale: 1 }}
-                transition={{ duration: 0.3, delay: 0.5 }}
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.98 }}
-              >
-                <Button
-                  size="lg"
-                  className="w-full h-14 bg-linear-to-r from-blue-600 to-indigo-600 text-white rounded-xl"
-                  onClick={handleStartOrResume}
-                  disabled={!scrapingState.autoRange && !scrapingState.manualRange?.enabled}
-                >
-                  <Play className="h-5 w-5 mr-3" />
-                  {hasStoppedSession
-                    ? (freshStartMode ? 'Start Fresh Session' : 'Resume Previous Session')
-                    : 'Start Scraping Session'}
-                </Button>
-              </motion.div>
-              <div className="text-center">
-                <div className="text-xs text-muted-foreground">
-                  {!scrapingState.autoRange && !scrapingState.manualRange?.enabled
-                    ? '⏳ Fetching range from API...'
-                    : hasStoppedSession
-                      ? (freshStartMode ? '🆕 Will reset statistics and continue from last processed ID' : '🔄 Will resume from last position')
-                      : '✅ Ready to start'}
-                </div>
-              </div>
-            </div>
-          );
-        })()}
-        <motion.div
-          className="pt-6 border-t space-y-4"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          transition={{ duration: 0.4, delay: 0.7 }}
-        >
-          <div className="space-y-3">
-            <motion.h4
-              className="text-sm font-semibold text-muted-foreground"
-              initial={{ x: -10, opacity: 0 }}
-              animate={{ x: 0, opacity: 1 }}
-              transition={{ duration: 0.3, delay: 0.8 }}
-            >
-              SESSION INFO
-            </motion.h4>
-            <div className="space-y-3">
-              <motion.div
-                className="flex items-center justify-between"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: 0.85 }}
-              >
-                <div className="flex items-center gap-2">
-                  <div className={`h-2 w-2 rounded-full ${isRunning ? 'bg-green-500 animate-pulse' : 'bg-gray-400'}`} />
-                  <span className="text-sm">Status</span>
-                </div>
-                <Badge variant={isRunning ? "default" : "secondary"}>
-                  {isRunning ? 'Active' : 'Inactive'}
-                </Badge>
-              </motion.div>
-              <motion.div
-                className="flex items-center justify-between"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: 0.9 }}
-              >
-                <span className="text-sm">Data Type</span>
-                <div className="flex items-center gap-2">
-                  <div className={`p-1 rounded ${getTypeColor(selectedScrapingType.type)}`}>
-                    {getTypeIcon(selectedScrapingType.type)}
-                  </div>
-                  <span className="text-sm font-medium">{selectedScrapingType.label}</span>
-                </div>
-              </motion.div>
-              <motion.div
-                className="flex flex-col gap-1"
-                initial={{ opacity: 0, x: -20 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.3, delay: 0.95 }}
-              >
-                <span className="text-sm">Description</span>
-                <span className={`text-xs ${isDark ? 'text-slate-400' : 'text-gray-600'}`}>
-                  {selectedScrapingType.description}
-                </span>
-              </motion.div>
-              {isRunning && (
-                <>
-                  <motion.div
-                    className="flex items-center justify-between"
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: 1.0 }}
-                  >
-                    <span className="text-sm">Mode</span>
-                    <Badge variant={sessionData.isPaused ? "outline" : "secondary"}>
-                      {sessionData.isPaused ? 'Paused' : 'Continuous'}
-                    </Badge>
-                  </motion.div>
-                  <motion.div
-                    className="flex items-center justify-between"
-                    initial={{ opacity: 0, x: -20 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ duration: 0.3, delay: 1.05 }}
-                  >
-                    <span className="text-sm">Session ID</span>
-                    <code className={`text-xs font-mono px-2 py-1 rounded ${isDark ? 'bg-gray-800' : 'bg-gray-100'}`}>
-                      {sessionData.sessionId.slice(0, 8)}...
-                    </code>
-                  </motion.div>
-                </>
-              )}
-            </div>
-          </div>
-        </motion.div>
-      </CardContent>
-    </Card>
-  </motion.div>
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5, ease: "easeOut", delay: 0.6 }}
-  >
-    <Card className="border-0 shadow-lg rounded-2xl overflow-hidden">
-      <CardHeader className="pb-4">
-        <CardTitle className="text-lg flex items-center gap-3">
-          <motion.div
-            className="p-2 rounded-xl bg-gray-100 dark:bg-gray-800"
-            whileHover={{ scale: 1.05, rotate: -5 }}
-            transition={{ type: "spring", stiffness: 400, damping: 10 }}
-          >
-            <Server className="h-5 w-5" />
-          </motion.div>
-          System Status
-        </CardTitle>
-      </CardHeader>
-      <CardContent className="space-y-4">
-        <motion.div
-          className="flex items-start gap-3"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: 0.7 }}
-          whileHover={{ scale: 1.01 }}
-        >
-          <div className="p-2 rounded-lg bg-orange-100 dark:bg-orange-900/30">
-            <FileText className="h-4 w-4 text-orange-600 dark:text-orange-400" />
-          </div>
-          <div>
-            <div className="font-medium text-sm">Dry-Run Testing</div>
-            <div className="text-xs text-muted-foreground">Test tanpa menyimpan ke database</div>
-          </div>
-        </motion.div>
-        <motion.div
-          className="flex items-start gap-3"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: 0.75 }}
-          whileHover={{ scale: 1.01 }}
-        >
-          <div className="p-2 rounded-lg bg-blue-100 dark:bg-blue-900/30">
-            <Database className="h-4 w-4 text-blue-600 dark:text-blue-400" />
-          </div>
-          <div>
-            <div className="font-medium text-sm">Session-Based Saving</div>
-            <div className="text-xs text-muted-foreground">Gunakan scraping session untuk menyimpan data</div>
-          </div>
-        </motion.div>
-        <motion.div
-          className="flex items-start gap-3"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: 0.8 }}
-          whileHover={{ scale: 1.01 }}
-        >
-          <div className="p-2 rounded-lg bg-green-100 dark:bg-green-900/30">
-            <Wifi className="h-4 w-4 text-green-600 dark:text-green-400" />
-          </div>
-          <div>
-            <div className="font-medium text-sm">Client-Side Processing</div>
-            <div className="text-xs text-muted-foreground">Direct ScrapingManager control</div>
-          </div>
-        </motion.div>
-        <motion.div
-          className="flex items-start gap-3"
-          initial={{ opacity: 0, x: -20 }}
-          animate={{ opacity: 1, x: 0 }}
-          transition={{ duration: 0.3, delay: 0.85 }}
-          whileHover={{ scale: 1.01 }}
-        >
-          <div className="p-2 rounded-lg bg-purple-100 dark:bg-purple-900/30">
-            <TrendingUp className="h-4 w-4 text-purple-600 dark:text-purple-400" />
-          </div>
-          <div>
-            <div className="font-medium text-sm">Performance</div>
-            <div className="text-xs text-muted-foreground">Optimized for reliability</div>
-          </div>
-        </motion.div>
-      </CardContent>
-    </Card>
-  </motion.div>
-</div>
-
+        <ControlPanel
+          isDark={isDark}
+          isRunning={isRunning}
+          selectedScrapingType={selectedScrapingType}
+          sessionData={sessionData}
+          scrapingState={scrapingState}
+          settings={settings}
+          operationInProgress={operationInProgress}
+          allSuccessful={allSuccessful}
+          statusCounts={statusCounts}
+          freshStartMode={freshStartMode}
+          setFreshStartMode={setFreshStartMode}
+          handleStartOrResume={handleStartOrResume}
+          handlePause={handlePause}
+          handleResume={handleResume}
+          handleStopSession={handleStopSession}
+        />
       </div>
-   </div>
+    </div>
   );
-};
+}, (prevProps, nextProps) => {
+  // OPTIMIZED: Custom compare function to prevent unnecessary re-renders
+  // Only re-render if these critical props actually change
+  return (
+    prevProps.isDark === nextProps.isDark &&
+    prevProps.selectedScrapingType.type === nextProps.selectedScrapingType.type &&
+    prevProps.selectedScrapingType.label === nextProps.selectedScrapingType.label &&
+    JSON.stringify(prevProps.databaseStats?.ranges) === JSON.stringify(nextProps.databaseStats?.ranges)
+  );
+});
+
+QuickScrapingActionsSection.displayName = 'QuickScrapingActionsSection';
 
 export default QuickScrapingActionsSection;

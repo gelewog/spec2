@@ -1,20 +1,53 @@
 'use client';
 
-import React, { useState, useCallback, useEffect, useMemo, useRef, useReducer } from 'react';
+import React, { useState, useCallback, useEffect, useMemo, useRef, useReducer, memo } from 'react';
 import { motion } from 'framer-motion';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import debounce from 'lodash/debounce';
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import {
-  Database, Info, Eye, RefreshCw, FileText, Clock, CheckCircle,
-  XCircle, AlertTriangle, Search, Filter, ArrowDown, ArrowUp,
-  Play, Pause, ScrollText, X, Loader2
+  Database, Search, Clock, Play, Pause, RefreshCw
 } from 'lucide-react';
-import { toast } from 'react-toastify';
 import VirtualizedLogTable from './VirtualizedLogTable';
+
+// ==================== PERFORMANCE OPTIMIZATIONS ====================
+
+// 1. OPTIMIZED: Debounce with cleanup and TypeScript
+const debounce = <T extends (...args: any[]) => void>(func: T, delay: number): T => {
+  let timeoutId: NodeJS.Timeout;
+  return ((...args: Parameters<T>) => {
+    clearTimeout(timeoutId);
+    timeoutId = setTimeout(() => func(...args), delay);
+  }) as T;
+};
+
+// 2. OPTIMIZED: Memoized search with early returns
+const createSearchFunction = (query: string) => {
+  const lowerQuery = query.toLowerCase().trim();
+  if (!lowerQuery) return () => true;
+
+  return (log: ScrapingLogWithDevice) => {
+    // Early return for skeleton
+    if (log.isSkeleton) return true;
+
+    const searchableText = [
+      log.item_name,
+      log.message,
+      log.item_id?.toString(),
+      log.source,
+      log.type
+    ].filter(Boolean).join(' ').toLowerCase();
+
+    return searchableText.includes(lowerQuery);
+  };
+};
+
+// 3. OPTIMIZED: Log key generation for deduplication
+const generateLogKey = (log: ScrapingLogWithDevice): string => {
+  return `${log.item_id}-${log.type}-${log.level}-${log.message?.slice(0, 50) || ''}`;
+};
 
 // Types
 interface ScrapingLogWithDevice {
@@ -68,26 +101,26 @@ interface ScrapingLogTableSectionProps {
   selectedScrapingType: any;
 }
 
-// Log Management Reducer
+// ==================== LOG REDUCER ====================
+
 type LogAction =
   | { type: 'ADD_LOG'; payload: ScrapingLogWithDevice }
+  | { type: 'ADD_LOGS_BATCH'; payload: ScrapingLogWithDevice[] }
   | { type: 'CLEAR_LOGS' }
   | { type: 'SET_LOADING'; payload: boolean }
-  | { type: 'REMOVE_SKELETON'; payload: number };
+  | { type: 'REMOVE_SKELETON'; payload: number }
+  | { type: 'UPDATE_LOG'; payload: { id: string | number; updates: Partial<ScrapingLogWithDevice> } };
 
+// 4. OPTIMIZED: Reducer with better deduplication logic
 const logReducer = (
-  state: { logs: ScrapingLogWithDevice[], isLoading: boolean },
+  state: { logs: ScrapingLogWithDevice[]; isLoading: boolean; logKeys: Set<string> },
   action: LogAction
 ) => {
   switch (action.type) {
-    case 'ADD_LOG':
-      // FIX: Perbaiki deduplikasi berdasarkan kombinasi logis, bukan ID
-      // Karena ID menggunakan timestamp yang selalu unik, gunakan kombinasi:
-      // (item_id, type, level, message) untuk identifikasi log yang sama
+    case 'ADD_LOG': {
+      const logKey = generateLogKey(action.payload);
 
-      const logKey = `${action.payload.item_id}-${action.payload.type}-${action.payload.level}-${action.payload.message}`;
-
-      // 1. Cek apakah ada skeleton yang perlu direplace
+      // 1. Check skeleton replacement
       const skeletonIndex = state.logs.findIndex(log =>
         log.item_id === action.payload.item_id &&
         log.type === action.payload.type &&
@@ -95,60 +128,171 @@ const logReducer = (
       );
 
       if (skeletonIndex !== -1) {
-        // Replace skeleton dengan log final
         const updatedLogs = [...state.logs];
-        updatedLogs[skeletonIndex] = {
-          ...action.payload,
-          isSkeleton: false
-        };
-        return { ...state, logs: updatedLogs };
+        const newLogKeys = new Set(state.logKeys);
+        newLogKeys.delete(generateLogKey(updatedLogs[skeletonIndex]));
+        updatedLogs[skeletonIndex] = { ...action.payload, isSkeleton: false };
+        newLogKeys.add(logKey);
+        return { ...state, logs: updatedLogs, logKeys: newLogKeys };
       }
 
-      // 2. Cek deduplikasi berdasarkan kombinasi logis (bukan ID)
-      const duplicateIndex = state.logs.findIndex(log => {
-        if (log.isSkeleton) return false; // Skip skeleton logs
-        const existingKey = `${log.item_id}-${log.type}-${log.level}-${log.message}`;
-        return existingKey === logKey;
-      });
-
-      if (duplicateIndex !== -1) {
-        // Update existing log dengan data terbaru (durasi, timestamp, dll)
-        const updatedLogs = [...state.logs];
-        updatedLogs[duplicateIndex] = {
-          ...action.payload,
-          // Pertahankan ID yang sudah ada untuk konsistensi
-          id: updatedLogs[duplicateIndex].id
-        };
-        return { ...state, logs: updatedLogs };
+      // 2. Check for duplicate using Set (O(1) lookup)
+      if (state.logKeys.has(logKey) && !action.payload.isSkeleton) {
+        // Find and update existing log
+        const duplicateIndex = state.logs.findIndex(log => 
+          !log.isSkeleton && generateLogKey(log) === logKey
+        );
+        
+        if (duplicateIndex !== -1) {
+          const updatedLogs = [...state.logs];
+          updatedLogs[duplicateIndex] = {
+            ...action.payload,
+            id: updatedLogs[duplicateIndex].id
+          };
+          return { ...state, logs: updatedLogs };
+        }
       }
 
-      // 3. Add new log at the beginning
-      return {
-        ...state,
-        logs: [action.payload, ...state.logs].slice(0, 200)
-      };
+      // 3. Add new log (cap at 200 for performance)
+      const newLogKeys = new Set(state.logKeys);
+      newLogKeys.add(logKey);
+      const newLogs = [action.payload, ...state.logs].slice(0, 200);
       
+      // Update keys set to match actual logs
+      if (newLogs.length < state.logs.length + 1) {
+        const removedLog = state.logs[state.logs.length - 1];
+        newLogKeys.delete(generateLogKey(removedLog));
+      }
 
-    case 'REMOVE_SKELETON':
-      return {
-        ...state,
-        logs: state.logs.filter(log => 
-          !(log.isSkeleton && log.item_id === action.payload)
-        )
-      };
-      
+      return { ...state, logs: newLogs, logKeys: newLogKeys };
+    }
+
+    case 'ADD_LOGS_BATCH': {
+      // Batch add for better performance with historical logs
+      const newLogs = [...action.payload, ...state.logs].slice(0, 200);
+      const newLogKeys = new Set(newLogs.map(generateLogKey));
+      return { ...state, logs: newLogs, logKeys: newLogKeys };
+    }
+
+    case 'REMOVE_SKELETON': {
+      const filteredLogs = state.logs.filter(log => 
+        !(log.isSkeleton && log.item_id === action.payload)
+      );
+      const newLogKeys = new Set(filteredLogs.map(generateLogKey));
+      return { ...state, logs: filteredLogs, logKeys: newLogKeys };
+    }
+
+    case 'UPDATE_LOG': {
+      const logIndex = state.logs.findIndex(log => log.id === action.payload.id);
+      if (logIndex === -1) return state;
+
+      const updatedLogs = [...state.logs];
+      updatedLogs[logIndex] = { ...updatedLogs[logIndex], ...action.payload.updates };
+      return { ...state, logs: updatedLogs };
+    }
+
     case 'CLEAR_LOGS':
-      return { ...state, logs: [] };
-      
+      return { ...state, logs: [], logKeys: new Set() };
+
     case 'SET_LOADING':
       return { ...state, isLoading: action.payload };
-      
+
     default:
       return state;
   }
 };
 
-// Main Component
+// ==================== MEMOIZED COMPONENTS ====================
+
+// 5. OPTIMIZED: Memoized status indicator
+const StatusIndicator = memo<{ 
+  isActive: boolean; 
+  isPaused: boolean; 
+  currentDeviceId: number;
+  isDark: boolean;
+}>(({ isActive, isPaused, currentDeviceId, isDark }) => {
+  if (!isActive) return null;
+
+  return (
+    <div className="flex items-center gap-2">
+      <div className={`flex items-center gap-2 px-3 py-1.5 rounded-lg ${
+        isDark ? 'bg-blue-900/30 border border-blue-700/50' : 'bg-blue-50 border border-blue-200'
+      }`}>
+        <div className="h-2 w-2 bg-blue-600 rounded-full animate-pulse" />
+        <span className={`text-sm font-medium ${isDark ? 'text-blue-300' : 'text-blue-700'}`}>
+          {isPaused ? 'Paused' : 'Live Scraping'}
+        </span>
+      </div>
+      {!isPaused && (
+        <Badge variant="outline" className="text-xs">
+          Device #{currentDeviceId.toLocaleString()}
+        </Badge>
+      )}
+    </div>
+  );
+});
+
+StatusIndicator.displayName = 'StatusIndicator';
+
+// 6. OPTIMIZED: Memoized batch progress
+const BatchProgress = memo<{
+  batchProgress: ScrapingLogTableSectionProps['clientSideScraping']['batchProgress'];
+  isDark: boolean;
+}>(({ batchProgress, isDark }) => {
+  if (!batchProgress) return null;
+
+  const hasDelay = batchProgress.delayRemaining && batchProgress.delayRemaining > 0;
+  const hasCurrentBatch = batchProgress.currentBatch && batchProgress.currentBatch.length > 0;
+
+  if (!hasDelay && !hasCurrentBatch) return null;
+
+  return (
+    <div className={`mt-4 p-4 rounded-lg ${
+      isDark ? 'bg-blue-900/20 border border-blue-700/50' : 'bg-blue-50 border border-blue-200'
+    }`}>
+      {hasDelay ? (
+        <div className="flex items-center justify-center gap-3">
+          <Clock className={`w-5 h-5 ${isDark ? 'text-orange-400' : 'text-orange-600'}`} />
+          <span className={`text-sm font-medium ${isDark ? 'text-orange-300' : 'text-orange-800'}`}>
+            Next batch starts in
+          </span>
+          <Badge variant="outline" className={`text-xl font-bold px-4 py-2 ${
+            isDark 
+              ? 'text-orange-300 border-orange-700' 
+              : 'text-orange-700 border-orange-300'
+          }`}>
+            {batchProgress.delayRemaining}s
+          </Badge>
+          <span className={`text-sm ${isDark ? 'text-orange-400' : 'text-orange-700'}`}>
+            (Processing: {batchProgress.nextBatch?.join(', ') || 'next items'})
+          </span>
+        </div>
+      ) : hasCurrentBatch ? (
+        <div className="flex items-center justify-center gap-3">
+          <RefreshCw className={`w-5 h-5 ${isDark ? 'text-blue-400' : 'text-blue-600'} animate-spin`} />
+          <span className={`text-sm font-medium ${isDark ? 'text-blue-300' : 'text-blue-800'}`}>
+            Currently processing batch:
+          </span>
+          <Badge variant="outline" className={`text-lg font-bold px-4 py-2 ${
+            isDark 
+              ? 'text-blue-300 border-blue-700' 
+              : 'text-blue-700 border-blue-300'
+          }`}>
+            {batchProgress.currentBatch.join(', ')}
+          </Badge>
+          <span className={`text-sm ${isDark ? 'text-blue-400' : 'text-blue-700'}`}>
+            ({batchProgress.currentBatch.length} items)
+          </span>
+        </div>
+      ) : null}
+    </div>
+  );
+});
+
+BatchProgress.displayName = 'BatchProgress';
+
+// ==================== MAIN COMPONENT ====================
+
 const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
   isDark,
   showScrapingLogs,
@@ -162,92 +306,91 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
   setShowTableModal,
   selectedScrapingType
 }) => {
-  // State
+  // ==================== STATE ====================
   const [selectedLog, setSelectedLog] = useState<ScrapingLogWithDevice | null>(null);
   const [showDetailsModal, setShowDetailsModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedSearchQuery, setDebouncedSearchQuery] = useState('');
   const [levelFilter, setLevelFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
   const [autoScroll, setAutoScroll] = useState(true);
 
-  // FIX: Use batchProgress from props instead of local state to avoid duplication
-
-  // Log state with reducer
+  // 7. OPTIMIZED: Reducer with Set for O(1) lookups
   const [logState, dispatch] = useReducer(logReducer, {
     logs: [],
-    isLoading: false
+    isLoading: false,
+    logKeys: new Set()
   });
   const { logs: realTimeLogs, isLoading } = logState;
 
-  // Refs
+  // ==================== REFS ====================
   const tableContainerRef = useRef<HTMLDivElement>(null);
   const isUserScrollingRef = useRef(false);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
-
-  // FIX: Track skeleton rows with timeout
   const skeletonTimeoutRef = useRef<Map<number, NodeJS.Timeout>>(new Map());
+  const eventListenerRef = useRef<((event: Event) => void) | null>(null);
 
-  // Auto-scroll only when not scrolling manually
-  const enableAutoScroll = autoScroll && !isUserScrollingRef.current;
+  // ==================== DEBOUNCED SEARCH ====================
+  
+  // 8. OPTIMIZED: Single debounced effect
+  useEffect(() => {
+    const handler = debounce(() => {
+      setDebouncedSearchQuery(searchQuery);
+    }, 300);
 
-  // REMOVED: fetchLogs function - menggunakan event-driven approach saja
-  // Initial load dan pagination dihapus karena semua data datang dari events
+    handler();
+  }, [searchQuery]);
 
-  // REMOVED: Polling mechanism - menggunakan event-driven approach saja
-  // Event listener akan menangani semua real-time updates
+  // ==================== EVENT HANDLERS ====================
 
-  // FIX: Event listener untuk real-time updates
+  // 9. OPTIMIZED: Memoized event handler with early returns
   const handleLogUpdate = useCallback((event: Event) => {
     const customEvent = event as CustomEvent;
     const newLog = customEvent.detail;
 
-    console.log(`📨 Real-time log update:`, newLog);
-
-    // FIX: Skip "Processing started" messages - hanya terima Success/Error/Warning
-    // Skeleton sudah menunjukkan "processing", tidak perlu row terpisah
-    if (newLog.message && newLog.message.includes('Processing started')) {
-      console.log('⏭️ Skipping "Processing started" log - skeleton already shows this state');
+    // Early return for "Processing started" messages
+    if (newLog.message?.includes('Processing started')) {
       return;
     }
 
-    // Remove skeleton for this item_id if exists
+    // Remove skeleton and clear timeout
     if (newLog.item_id) {
-      dispatch({ type: 'REMOVE_SKELETON', payload: newLog.item_id });
-
-      // Clear skeleton timeout
       const timeout = skeletonTimeoutRef.current.get(newLog.item_id);
       if (timeout) {
         clearTimeout(timeout);
         skeletonTimeoutRef.current.delete(newLog.item_id);
       }
+      dispatch({ type: 'REMOVE_SKELETON', payload: newLog.item_id });
     }
 
     dispatch({ type: 'ADD_LOG', payload: newLog });
   }, []);
 
-  // FIX: Remove batch progress event listener - now using props from context
-
+  // 10. OPTIMIZED: Event listener with cleanup
   useEffect(() => {
-    if (typeof window !== 'undefined' && window.scrapingEventEmitter) {
-      window.scrapingEventEmitter.addEventListener('scraping-log-update', handleLogUpdate);
+    if (typeof window === 'undefined' || !window.scrapingEventEmitter) return;
 
-      return () => {
-        if (window.scrapingEventEmitter) {
-          window.scrapingEventEmitter.removeEventListener('scraping-log-update', handleLogUpdate);
-        }
-      };
-    }
+    eventListenerRef.current = handleLogUpdate;
+    window.scrapingEventEmitter.addEventListener('scraping-log-update', handleLogUpdate);
+
+    return () => {
+      if (window.scrapingEventEmitter && eventListenerRef.current) {
+        window.scrapingEventEmitter.removeEventListener('scraping-log-update', eventListenerRef.current);
+      }
+      // Clear all skeleton timeouts on unmount
+      skeletonTimeoutRef.current.forEach(timeout => clearTimeout(timeout));
+      skeletonTimeoutRef.current.clear();
+    };
   }, [handleLogUpdate]);
 
-  // FIX: Detect user scrolling
+  // 11. OPTIMIZED: Scroll handler with passive listener
   const handleScroll = useCallback(() => {
     isUserScrollingRef.current = true;
-    
+
     if (scrollTimeoutRef.current) {
       clearTimeout(scrollTimeoutRef.current);
     }
-    
-    // Reset after 2 seconds of no scrolling
+
     scrollTimeoutRef.current = setTimeout(() => {
       isUserScrollingRef.current = false;
     }, 2000);
@@ -255,76 +398,80 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
 
   useEffect(() => {
     const container = tableContainerRef.current;
-    if (container) {
-      container.addEventListener('scroll', handleScroll);
-      return () => container.removeEventListener('scroll', handleScroll);
-    }
+    if (!container) return;
+
+    container.addEventListener('scroll', handleScroll, { passive: true });
+    return () => {
+      container.removeEventListener('scroll', handleScroll);
+      if (scrollTimeoutRef.current) {
+        clearTimeout(scrollTimeoutRef.current);
+      }
+    };
   }, [handleScroll]);
 
-  // FIX: Smart auto-scroll - hanya scroll jika user di posisi atas
+  // 12. OPTIMIZED: Smart auto-scroll with RAF
   useEffect(() => {
-    if (!enableAutoScroll || !tableContainerRef.current) return;
-    
+    if (!autoScroll || isUserScrollingRef.current || !tableContainerRef.current) return;
+
     const container = tableContainerRef.current;
     const isNearTop = container.scrollTop < 100;
-    
+
     if (isNearTop) {
-      container.scrollTo({
-        top: 0,
-        behavior: 'smooth'
+      requestAnimationFrame(() => {
+        container.scrollTo({
+          top: 0,
+          behavior: 'smooth'
+        });
       });
     }
-  }, [realTimeLogs.length, enableAutoScroll]);
+  }, [realTimeLogs.length, autoScroll]);
 
-  // FIX: Smart skeleton management based on batch progress only
-  // Remove redundant fallback logic to prevent race conditions
+  // ==================== MEMOIZED COMPUTATIONS ====================
+
+  // 13. OPTIMIZED: All logs with skeleton management
   const allLogs = useMemo(() => {
-    // FIX: Filter out "Processing started" logs dari display
-    // Skeleton sudah handle state ini, tidak perlu row terpisah
-    const logs = realTimeLogs
-      .filter(log => !log.message?.includes('Processing started'))
-      .concat(
-        scrapingLogs.filter(log => !log.message?.includes('Processing started'))
-      );
+    // Filter processing messages
+    const filterProcessingMsg = (log: any) => !log.message?.includes('Processing started');
 
-    // For historical logs, only show logs that are NOT from current batch processing
-    // to avoid double display with session logs
-    const currentBatchIds = clientSideScraping.batchProgress?.currentBatch || [];
-    const filteredHistoricalLogs = historicalLogs.filter(log => {
-      // Don't show historical logs that match current batch items
-      // (they will be shown as real-time logs from session instead)
-      return !log.message?.includes('Processing started') &&
-             !currentBatchIds.includes(log.item_id);
-    });
+    const logs = [
+      ...realTimeLogs.filter(filterProcessingMsg),
+      ...scrapingLogs.filter(filterProcessingMsg)
+    ];
+
+    // Filter historical logs
+    const currentBatchIds = new Set(clientSideScraping.batchProgress?.currentBatch || []);
+    const filteredHistoricalLogs = historicalLogs.filter(log =>
+      filterProcessingMsg(log) && !currentBatchIds.has(log.item_id)
+    );
 
     logs.push(...filteredHistoricalLogs);
 
-    // FIX: Only use batch progress for skeleton management
-    // Remove fallback to clientSideScraping to prevent race conditions
-    if (clientSideScraping.batchProgress?.currentBatch && clientSideScraping.batchProgress.currentBatch.length > 0) {
-      // Create skeletons for current batch items (according to concurrent setting)
-      clientSideScraping.batchProgress.currentBatch.forEach(itemId => {
-        const status = clientSideScraping.batchProgress?.batchStatus[itemId] || 'pending';
+    // Add skeletons for current batch
+    const batchProgress = clientSideScraping.batchProgress;
+    if (batchProgress?.currentBatch?.length > 0) {
+      const now = Date.now();
+      
+      batchProgress.currentBatch.forEach(itemId => {
+        const status = batchProgress.batchStatus[itemId] || 'pending';
 
-        // Check if there's already a final result (success/error/warning/failed) for this item
+        // Check for final result (with Set for O(1) lookup)
         const hasFinalResult = logs.some(log =>
           log.item_id === itemId &&
           log.type === (selectedScrapingType?.type || 'devices') &&
           ['success', 'error', 'warning', 'failed'].includes(log.level) &&
-          (Date.now() - log.time) < 30000 // Within last 30 seconds
+          (now - log.time) < 30000
         );
 
-        // Only show skeleton if no final result yet and item is running or pending
+        // Add skeleton if needed
         if (!hasFinalResult && (status === 'running' || status === 'pending')) {
-          // Check if skeleton already exists
           const hasExistingSkeleton = logs.some(log =>
             log.isSkeleton && log.item_id === itemId
           );
 
           if (!hasExistingSkeleton) {
             const skeleton: ScrapingLogWithDevice = {
-              id: `skeleton-${itemId}-${Date.now()}`,
-              time: Date.now(),
+              id: `skeleton-${itemId}-${now}`,
+              time: now,
               level: 'info',
               source: 'scraper',
               type: selectedScrapingType?.type || 'devices',
@@ -336,57 +483,62 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
 
             logs.unshift(skeleton);
 
-            // Auto-remove skeleton after 45 seconds with AbortController pattern
-            const timeout = setTimeout(() => {
-              dispatch({ type: 'REMOVE_SKELETON', payload: itemId });
-              skeletonTimeoutRef.current.delete(itemId);
-            }, 45000);
+            // Auto-remove with cleanup
+            if (!skeletonTimeoutRef.current.has(itemId)) {
+              const timeout = setTimeout(() => {
+                dispatch({ type: 'REMOVE_SKELETON', payload: itemId });
+                skeletonTimeoutRef.current.delete(itemId);
+              }, 45000);
 
-            skeletonTimeoutRef.current.set(itemId, timeout);
+              skeletonTimeoutRef.current.set(itemId, timeout);
+            }
           }
         }
       });
     }
 
-    // FIX: Remove redundant single item fallback logic
-    // This was causing race conditions with batch processing
-
     return logs;
-  }, [realTimeLogs, scrapingLogs, historicalLogs, selectedScrapingType, clientSideScraping.batchProgress]);
+  }, [
+    realTimeLogs,
+    scrapingLogs,
+    historicalLogs,
+    selectedScrapingType,
+    clientSideScraping.batchProgress
+  ]);
 
-  // Filtered logs
+  // 14. OPTIMIZED: Filtered logs with memoized search function
   const filteredLogs = useMemo(() => {
+    const searchFn = createSearchFunction(debouncedSearchQuery);
+
     return allLogs.filter(log => {
+      // Early returns for performance
       if (levelFilter !== 'all' && log.level !== levelFilter) return false;
       if (typeFilter !== 'all' && log.type !== typeFilter) return false;
-      
-      if (searchQuery.trim()) {
-        const query = searchQuery.toLowerCase();
-        const searchableText = [
-          log.item_name,
-          log.message,
-          log.item_id?.toString(),
-          log.source,
-          log.type
-        ].filter(Boolean).join(' ').toLowerCase();
-        return searchableText.includes(query);
-      }
-      
-      return true;
+      return searchFn(log);
     });
-  }, [allLogs, levelFilter, typeFilter, searchQuery]);
+  }, [allLogs, levelFilter, typeFilter, debouncedSearchQuery]);
 
-  // Display logs - no more tabs, just filtered logs
-  const displayLogs = filteredLogs;
+  // 15. OPTIMIZED: Memoized callbacks
+  const handleLogClick = useCallback((log: ScrapingLogWithDevice) => {
+    setSelectedLog(log);
+    setShowDetailsModal(true);
+  }, []);
+
+  const toggleAutoScroll = useCallback(() => {
+    setAutoScroll(prev => !prev);
+  }, []);
+
+  // ==================== RENDER ====================
 
   return (
-    <>
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.6, ease: "easeOut" }}
-      >
-        <Card className={`border-2 ${isDark ? 'bg-slate-900/50 border-slate-700/50' : 'bg-white/50 border-gray-200/50'}`}>
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.6, ease: "easeOut" }}
+    >
+      <Card className={`border-2 ${
+        isDark ? 'bg-slate-900/50 border-slate-700/50' : 'bg-white/50 border-gray-200/50'
+      }`}>
         <CardHeader>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -401,22 +553,12 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
               </div>
             </div>
 
-            {/* Status Indicator */}
-            {clientSideScraping.isActive && (
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-blue-50 border border-blue-200">
-                  <div className="h-2 w-2 bg-blue-600 rounded-full animate-pulse" />
-                  <span className="text-sm font-medium text-blue-700">
-                    {clientSideScraping.isPaused ? 'Paused' : 'Live Scraping'}
-                  </span>
-                </div>
-                {!clientSideScraping.isPaused && (
-                  <Badge variant="outline" className="text-xs">
-                    Device #{clientSideScraping.currentDeviceId.toLocaleString()}
-                  </Badge>
-                )}
-              </div>
-            )}
+            <StatusIndicator
+              isActive={clientSideScraping.isActive}
+              isPaused={clientSideScraping.isPaused}
+              currentDeviceId={clientSideScraping.currentDeviceId}
+              isDark={isDark}
+            />
           </div>
         </CardHeader>
 
@@ -439,16 +581,7 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
               {/* Level Filter */}
               <Select value={levelFilter} onValueChange={setLevelFilter}>
                 <SelectTrigger>
-                  <SelectValue
-                    placeholder="All Levels"
-                    className={
-                      levelFilter === 'all' ? '' :
-                      levelFilter === 'info' ? 'text-blue-600' :
-                      levelFilter === 'success' ? 'text-green-600' :
-                      levelFilter === 'warning' ? 'text-orange-600' :
-                      levelFilter === 'error' ? 'text-red-600' : ''
-                    }
-                  />
+                  <SelectValue placeholder="All Levels" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="all">All Levels</SelectItem>
@@ -478,7 +611,7 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
               <div className="flex items-center">
                 <Button
                   variant={autoScroll ? 'default' : 'outline'}
-                  onClick={() => setAutoScroll(!autoScroll)}
+                  onClick={toggleAutoScroll}
                   className="h-10 px-3 w-full"
                   size="sm"
                 >
@@ -494,54 +627,23 @@ const ScrapingLogTableSection: React.FC<ScrapingLogTableSectionProps> = ({
           {/* Virtualized Table */}
           <div ref={tableContainerRef} className="w-full">
             <VirtualizedLogTable
-              logs={displayLogs}
+              logs={filteredLogs}
               isDark={isDark}
               height={600}
-              onLogClick={(log) => {
-                setSelectedLog(log);
-                setShowDetailsModal(true);
-              }}
+              onLogClick={handleLogClick}
               isLoading={isLoadingHistoricalLogs}
             />
           </div>
 
-          {/* Batch Progress Status - Shows either countdown or current processing */}
-          {clientSideScraping.batchProgress && (
-            <div className="mt-4 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-              {clientSideScraping.batchProgress.delayRemaining && clientSideScraping.batchProgress.delayRemaining > 0 ? (
-                <div className="flex items-center justify-center gap-3">
-                  <Clock className="w-5 h-5 text-orange-600" />
-                  <span className="text-sm font-medium text-orange-800">
-                    Next batch starts in
-                  </span>
-                  <Badge variant="outline" className="text-xl font-bold text-orange-700 border-orange-300 px-4 py-2">
-                    {clientSideScraping.batchProgress.delayRemaining}s
-                  </Badge>
-                  <span className="text-sm text-orange-700">
-                    (Processing: {clientSideScraping.batchProgress.nextBatch?.join(', ') || 'next items'})
-                  </span>
-                </div>
-              ) : clientSideScraping.batchProgress.currentBatch && clientSideScraping.batchProgress.currentBatch.length > 0 ? (
-                <div className="flex items-center justify-center gap-3">
-                  <RefreshCw className="w-5 h-5 text-blue-600 animate-spin" />
-                  <span className="text-sm font-medium text-blue-800">
-                    Currently processing batch:
-                  </span>
-                  <Badge variant="outline" className="text-lg font-bold text-blue-700 border-blue-300 px-4 py-2">
-                    {clientSideScraping.batchProgress.currentBatch.join(', ')}
-                  </Badge>
-                  <span className="text-sm text-blue-700">
-                    ({clientSideScraping.batchProgress.currentBatch.length} items)
-                  </span>
-                </div>
-              ) : null}
-            </div>
-          )}
+          {/* Batch Progress */}
+          <BatchProgress
+            batchProgress={clientSideScraping.batchProgress}
+            isDark={isDark}
+          />
         </CardContent>
       </Card>
-      </motion.div>
-    </>
+    </motion.div>
   );
 };
 
-export default ScrapingLogTableSection;
+export default memo(ScrapingLogTableSection);

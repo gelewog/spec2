@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useMemo } from 'react';
+import React, { useState, useRef, useMemo, useEffect } from 'react';
 import { Badge } from '@/components/ui/badge';
 import {
   CheckCircle, XCircle, AlertTriangle, Info, Eye, Database,
@@ -12,11 +12,9 @@ import {
   flexRender,
   getCoreRowModel,
   useReactTable,
-  ColumnResizeMode,
-  ColumnResizeDirection,
 } from '@tanstack/react-table';
 import { useVirtualizer } from '@tanstack/react-virtual';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
 
 // Types
 interface ScrapingLogWithDevice {
@@ -109,9 +107,7 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       const log = row.original;
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse">
-            <div className="h-5 w-24 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-md" />
-          </div>
+          <div className="skeleton-shimmer h-12 w-24 rounded-md" />
         );
       }
       
@@ -133,7 +129,7 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
         </div>
       );
     },
-    size: 15, // 15% of container width
+    size: 15,
     minSize: 120,
     maxSize: 200,
   },
@@ -150,53 +146,34 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-6 w-20 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-full" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-6 w-20 rounded-full" />
           </div>
         );
       }
       
       return (
-        <motion.div
-          className={`
-            inline-flex items-center justify-center gap-2 px-3 py-1.5
-            rounded-full border backdrop-blur-sm
-            whitespace-nowrap w-full group
-            ${levelInfo.color}
-          `}
-          whileHover={{
-            scale: 1.05,
-            y: -1,
-            boxShadow: "0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04)",
-            transition: { duration: 0.2 }
-          }}
-          whileTap={{
-            scale: 0.95,
-            transition: { duration: 0.1 }
-          }}
-        >
-          <motion.div
-            className="flex items-center justify-center"
-            whileHover={{ scale: 1.1 }}
-            transition={{ duration: 0.2 }}
+        <div className="flex justify-center">
+          <div
+            className={`
+              inline-flex items-center justify-center gap-2 px-3 py-1.5
+              rounded-full border backdrop-blur-sm
+              whitespace-nowrap group
+              ${levelInfo.color}
+              smooth-transition hover-lift
+            `}
           >
-            <span className="text-sm opacity-90">
+            <span className="text-sm opacity-90 group-hover:scale-110 smooth-transition">
               {levelInfo.icon}
             </span>
-          </motion.div>
-          <motion.span
-            className="text-xs font-semibold tracking-wide truncate"
-            whileHover={{
-              letterSpacing: "0.05em",
-              transition: { duration: 0.2 }
-            }}
-          >
-            {levelInfo.label}
-          </motion.span>
-        </motion.div>
+            <span className="text-xs font-semibold tracking-wide truncate">
+              {levelInfo.label}
+            </span>
+          </div>
+        </div>
       );
     },
-    size: 15, // 15% of container width
+    size: 15,
     minSize: 120,
     maxSize: 200,
   },
@@ -213,32 +190,32 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-5 w-24 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-md" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-5 w-24 rounded-md" />
           </div>
         );
       }
       
       return (
-      <div className={`
-  inline-flex items-center justify-center px-3 py-1.5 rounded-lg 
-  transition-all duration-200 whitespace-nowrap w-full
-  backdrop-blur-sm
-  ${isDark 
-    ? 'bg-gray-900/40 text-gray-200 border border-gray-700/60 shadow-lg shadow-gray-900/20' 
-    : 'bg-white/70 text-gray-800 border border-gray-300/80 shadow-sm shadow-gray-200/50'
-  }
-  hover:scale-[1.02] active:scale-[0.98]
-`}>
-  <span className="text-xs font-medium tracking-wider truncate text-center w-full 
-                   bg-gradient-to-r from-gray-700 to-gray-900 bg-clip-text text-transparent
-                   dark:from-gray-300 dark:to-gray-100">
-    {log.type}
-  </span>
-</div>
+        <div className={`
+          inline-flex items-center justify-center px-3 py-1.5 rounded-lg 
+          smooth-transition whitespace-nowrap w-full
+          backdrop-blur-sm
+          ${isDark 
+            ? 'bg-gray-900/40 text-gray-200 border border-gray-700/60 shadow-lg shadow-gray-900/20' 
+            : 'bg-white/70 text-gray-800 border border-gray-300/80 shadow-sm shadow-gray-200/50'
+          }
+          hover:scale-[1.02] active:scale-[0.98]
+        `}>
+          <span className="text-xs font-medium tracking-wider truncate text-center w-full 
+                         bg-gradient-to-r from-gray-700 to-gray-900 bg-clip-text text-transparent
+                         dark:from-gray-300 dark:to-gray-100">
+            {log.type}
+          </span>
+        </div>
       );
     },
-    size: 12, // 12% of container width
+    size: 12,
     minSize: 100,
     maxSize: 150,
   },
@@ -254,47 +231,46 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-6 w-36 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-md" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-6 w-36 rounded-md" />
           </div>
         );
       }
       
       return (
         <div className={`
-  inline-flex items-center justify-center gap-2 px-3 py-1.5 
-  rounded-xl whitespace-nowrap mx-auto group relative
-  backdrop-blur-sm transition-all duration-300
-  border shadow-sm hover:shadow-md
-  ${isDark 
-    ? 'bg-slate-900/40 text-slate-200 border-slate-700/50 hover:border-slate-600/60' 
-    : 'bg-white/80 text-slate-800 border-slate-300/60 hover:border-slate-400/70'
-  }
-  hover:scale-[1.02] active:scale-95
-`}>
-  {/* Shine effect on hover */}
-  <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 
-                  transition-opacity duration-500 pointer-events-none
-                  bg-gradient-to-r from-transparent via-white/5 to-transparent 
-                  -translate-x-full group-hover:translate-x-full" />
-  
-  <div className="relative flex items-center justify-center">
-    <span className={`
-      transition-all duration-300 group-hover:scale-110
-      ${isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-500 group-hover:text-slate-700'}
-    `}>
-      {getSourceIcon(log.source)}
-    </span>
-  </div>
-  
-  <span className="relative text-xs font-medium font-mono truncate 
-                   tracking-tight group-hover:tracking-normal transition-all duration-300">
-    {log.source}
-  </span>
-</div>
+          inline-flex items-center justify-center gap-2 px-3 py-1.5 
+          rounded-xl whitespace-nowrap mx-auto group relative
+          backdrop-blur-sm smooth-transition
+          border shadow-sm hover:shadow-md
+          ${isDark 
+            ? 'bg-slate-900/40 text-slate-200 border-slate-700/50 hover:border-slate-600/60' 
+            : 'bg-white/80 text-slate-800 border-slate-300/60 hover:border-slate-400/70'
+          }
+          hover:scale-[1.02] active:scale-95
+        `}>
+          <div className="absolute inset-0 rounded-xl opacity-0 group-hover:opacity-100 
+                        transition-opacity duration-500 pointer-events-none
+                        bg-gradient-to-r from-transparent via-white/5 to-transparent 
+                        -translate-x-full group-hover:translate-x-full" />
+          
+          <div className="relative flex items-center justify-center">
+            <span className={`
+              smooth-transition group-hover:scale-110
+              ${isDark ? 'text-slate-400 group-hover:text-slate-300' : 'text-slate-500 group-hover:text-slate-700'}
+            `}>
+              {getSourceIcon(log.source)}
+            </span>
+          </div>
+          
+          <span className="relative text-xs font-medium font-mono truncate 
+                         tracking-tight group-hover:tracking-normal smooth-transition">
+            {log.source}
+          </span>
+        </div>
       );
     },
-    size: 18, // 18% of container width
+    size: 18,
     minSize: 150,
     maxSize: 250,
   },
@@ -310,8 +286,8 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
 
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-6 w-24 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-md" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-6 w-24 rounded-md" />
           </div>
         );
       }
@@ -322,7 +298,7 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
         </div>
       );
     },
-    size: 10, // 10% of container width
+    size: 10,
     minSize: 80,
     maxSize: 120,
   },
@@ -334,9 +310,9 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
 
       if (log.isSkeleton) {
         return (
-          <div className="space-y-2 animate-pulse">
-            <div className="h-4 w-full bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded" />
-            <div className="h-3 w-full bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded" />
+          <div className="space-y-2">
+            <div className="skeleton-shimmer h-4 w-full rounded" />
+            <div className="skeleton-shimmer h-3 w-full rounded" />
           </div>
         );
       }
@@ -354,7 +330,7 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
         </div>
       );
     },
-    size: 25, // 25% of container width
+    size: 25,
     minSize: 250,
     enableResizing: false,
   },
@@ -370,8 +346,8 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-5 w-12 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-md" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-5 w-12 rounded-md" />
           </div>
         );
       }
@@ -397,7 +373,7 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
         </div>
       );
     },
-    size: 8, // 8% of container width
+    size: 8,
     minSize: 80,
     maxSize: 120,
   },
@@ -413,15 +389,15 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
       
       if (log.isSkeleton) {
         return (
-          <div className="animate-pulse flex justify-center">
-            <div className="h-9 w-24 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-lg" />
+          <div className="flex justify-center">
+            <div className="skeleton-shimmer h-9 w-24 rounded-lg" />
           </div>
         );
       }
       
       return (
         <div className="flex justify-center">
-          <motion.button
+          <button
             onClick={(e) => {
               e.stopPropagation();
               onLogClick?.(log);
@@ -429,46 +405,22 @@ const getColumns = (isDark: boolean, onLogClick?: (log: ScrapingLogWithDevice) =
             className={`
               group inline-flex items-center gap-2 h-9 px-4
               text-sm font-medium rounded-lg border whitespace-nowrap
+              smooth-transition
               ${isDark
                 ? 'text-gray-300 hover:text-gray-100 hover:bg-gray-800/50 border-gray-700/50 hover:border-gray-600/50'
                 : 'text-gray-700 hover:text-gray-900 hover:bg-gray-100/50 border-gray-200 hover:border-gray-300'
               }
+              hover:scale-105 active:scale-95 hover:shadow-md
             `}
-            whileHover={{
-              scale: 1.05,
-              boxShadow: "0 4px 12px rgba(0, 0, 0, 0.15)",
-              transition: { duration: 0.2 }
-            }}
-            whileTap={{
-              scale: 0.95,
-              transition: { duration: 0.1 }
-            }}
-            initial={{ opacity: 0, x: 10 }}
-            animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.3, duration: 0.3 }}
           >
-            <motion.div
-              whileHover={{ scale: 1.1, rotate: 5 }}
-              transition={{ duration: 0.2 }}
-            >
-              <Eye className="h-4 w-4" />
-            </motion.div>
+            <Eye className="h-4 w-4 group-hover:scale-110 smooth-transition" />
             <span>View</span>
-            <motion.div
-              className="opacity-0 -translate-x-2"
-              whileHover={{
-                opacity: 1,
-                x: 0,
-                transition: { duration: 0.2 }
-              }}
-            >
-              <ChevronRight className="h-3.5 w-3.5" />
-            </motion.div>
-          </motion.button>
+            <ChevronRight className="h-3.5 w-3.5 opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 smooth-transition" />
+          </button>
         </div>
       );
     },
-    size: 7, // 7% of container width
+    size: 7,
     minSize: 100,
     maxSize: 140,
   },
@@ -485,12 +437,19 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
 }) => {
   const [hoveredRow, setHoveredRow] = useState<number | null>(null);
   const [columnSizing, setColumnSizing] = useState({});
+  const [isInitialLoad, setIsInitialLoad] = useState(true);
+  const shouldReduceMotion = useReducedMotion();
   
-  // Move refs up here, before any usage
   const parentRef = useRef<HTMLDivElement>(null);
   const tableContainerRef = useRef<HTMLDivElement>(null);
 
-  // Attach isDark and onLogClick to each row for access in cells
+  useEffect(() => {
+    if (!isLoading && logs.length > 0) {
+      const timer = setTimeout(() => setIsInitialLoad(false), 100);
+      return () => clearTimeout(timer);
+    }
+  }, [isLoading, logs.length]);
+
   const data = useMemo(() => 
     logs.map(log => ({ 
       ...log, 
@@ -514,12 +473,11 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
     columnResizeMode: 'onChange',
     defaultColumn: {
       minSize: 60,
-      size: 150, // default size
+      size: 150,
       maxSize: 400,
     },
   });
 
-  // Calculate column widths as percentages of container
   const columnWidths = useMemo(() => {
     const containerWidth = tableContainerRef.current?.clientWidth || 0;
     if (containerWidth === 0) return {};
@@ -544,7 +502,6 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
   const virtualRows = rowVirtualizer.getVirtualItems();
   const totalSize = rowVirtualizer.getTotalSize();
 
-  // Calculate total width of columns
   const totalColumnWidth = useMemo(() => {
     return table.getHeaderGroups()[0]?.headers.reduce(
       (total, header) => total + (header.getSize() || 0), 
@@ -552,7 +509,6 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
     ) || 0;
   }, [table]);
 
-  // Calculate stats
   const stats = useMemo(() => {
     const total = logs.filter(l => !l.isSkeleton).length;
     const success = logs.filter(l => l.level === 'success').length;
@@ -563,17 +519,9 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
   }, [logs]);
 
   return (
-    <motion.div
-      className="flex flex-col h-full w-full"
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{
-        duration: 0.6,
-        ease: [0.25, 0.46, 0.45, 0.94]
-      }}
-    >
+    <div className="flex flex-col h-full w-full animate-initial-hidden animate-fade-in-up-scale">
       {/* Main Table Container */}
-      <motion.div
+      <div
         ref={tableContainerRef}
         className={`
           flex-1 rounded-xl border overflow-hidden w-full
@@ -581,16 +529,10 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
             ? 'bg-gray-900/20 border-gray-800/50'
             : 'bg-white/50 border-gray-200/50'
           }
-          backdrop-blur-sm
+          backdrop-blur-sm shadow-modern
+          animate-initial-scale animate-scale-spring delay-200
         `}
         style={{ height: `${height}px` }}
-        initial={{ scale: 0.95, opacity: 0 }}
-        animate={{ scale: 1, opacity: 1 }}
-        transition={{
-          delay: 0.2,
-          duration: 0.5,
-          ease: [0.25, 0.46, 0.45, 0.94]
-        }}
       >
         {/* Table Header */}
         <div
@@ -600,10 +542,11 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
               ? 'border-gray-800/50 bg-gray-900/70' 
               : 'border-gray-200/50 bg-white/70'
             }
+            animate-initial-down animate-fade-in-down delay-300
           `}
         >
           <div className="relative">
-            {table.getHeaderGroups().map(headerGroup => (
+            {table.getHeaderGroups().map((headerGroup, idx) => (
               <div 
                 key={headerGroup.id} 
                 className="flex"
@@ -612,17 +555,19 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
                   minWidth: '100%'
                 }}
               >
-                {headerGroup.headers.map(header => (
+                {headerGroup.headers.map((header, headerIdx) => (
                   <div
                     key={header.id}
                     className={`
                       px-6 py-4 text-xs font-semibold tracking-wide uppercase relative group
                       ${isDark ? 'text-gray-400' : 'text-gray-600'}
+                      animate-initial-right-small animate-fade-in-right-small
                     `}
                     style={{ 
                       width: columnWidths[header.id] || header.getSize(),
                       minWidth: header.column.columnDef.minSize,
                       maxWidth: header.column.columnDef.maxSize,
+                      animationDelay: `${0.4 + headerIdx * 0.05}s`
                     }}
                   >
                     <div className="truncate">
@@ -631,13 +576,12 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
                         : flexRender(header.column.columnDef.header, header.getContext())}
                     </div>
                     
-                    {/* Column resize handler */}
                     <div
                       onMouseDown={header.getResizeHandler()}
                       onTouchStart={header.getResizeHandler()}
                       className={`
                         absolute top-0 right-0 h-full w-1 cursor-col-resize 
-                        hover:w-2 hover:bg-blue-400/50 transition-all
+                        hover:w-2 hover:bg-blue-400/50 smooth-transition
                         ${header.column.getIsResizing() 
                           ? 'w-2 bg-blue-400/70' 
                           : ''
@@ -654,11 +598,10 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
         {/* Virtualized Body */}
         <div
           ref={parentRef}
-          className="overflow-auto w-full"
+          className="overflow-auto w-full custom-scrollbar"
           style={{ height: `calc(100% - 65px)`, minHeight: `calc(100% - 65px)` }}
         >
           {isLoading && rows.length === 0 ? (
-            // Loading skeleton for initial API load - ensure it fills full height
             <div
               className="w-full p-6"
               style={{ height: `calc(100% - 65px)`, minHeight: `calc(100% - 65px)` }}
@@ -667,29 +610,27 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
                 {Array.from({ length: 8 }).map((_, index) => (
                   <div
                     key={index}
-                    className="animate-pulse flex space-x-4"
+                    className="flex space-x-4 animate-initial-opacity animate-fade-in-opacity"
                     style={{
                       animationDelay: `${index * 0.1}s`
                     }}
                   >
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-24" />
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-20" />
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-16" />
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-32" />
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-12" />
+                    <div className="skeleton-shimmer h-4 rounded w-24" />
+                    <div className="skeleton-shimmer h-4 rounded w-20" />
+                    <div className="skeleton-shimmer h-4 rounded w-16" />
+                    <div className="skeleton-shimmer h-4 rounded w-32" />
+                    <div className="skeleton-shimmer h-4 rounded w-12" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded" />
-                      <div className="h-3 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-3/4" />
+                      <div className="skeleton-shimmer h-4 rounded" />
+                      <div className="skeleton-shimmer h-3 rounded w-3/4" />
                     </div>
-                    <div className="h-4 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded w-16" />
-                    <div className="h-8 bg-gradient-to-r from-gray-200 to-gray-300 dark:from-gray-700 dark:to-gray-800 rounded-lg w-20" />
+                    <div className="skeleton-shimmer h-4 rounded w-16" />
+                    <div className="skeleton-shimmer h-8 rounded-lg w-20" />
                   </div>
                 ))}
                 <div className="flex-1 flex justify-center items-center pt-8">
-                  <div className="flex items-center gap-3">
-                    <div className="animate-spin">
-                      <Loader2 className="h-6 w-6 text-blue-600 dark:text-blue-400" />
-                    </div>
+                  <div className="flex items-center gap-3 animate-initial-scale animate-scale-spring delay-800">
+                    <Loader2 className="h-6 w-6 text-blue-600 dark:text-blue-400 animate-spin" />
                     <span className={`text-sm font-medium ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
                       Loading historical logs...
                     </span>
@@ -698,7 +639,7 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
               </div>
             </div>
           ) : rows.length > 0 ? (
-            <motion.div
+            <div
               style={{
                 height: `${totalSize}px`,
                 position: 'relative',
@@ -706,124 +647,86 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
                 minWidth: '100%'
               }}
             >
-              <AnimatePresence>
-                {virtualRows.map((virtualRow, index) => {
-                  const row = rows[virtualRow.index];
-                  const log = row.original;
-                  const levelInfo = getLogLevelInfo(log.level, isDark);
-                  const isHovered = hoveredRow === virtualRow.index;
+              {virtualRows.map((virtualRow, index) => {
+                const row = rows[virtualRow.index];
+                const log = row.original;
+                const levelInfo = getLogLevelInfo(log.level, isDark);
+                const isHovered = hoveredRow === virtualRow.index;
 
-                  return (
-                    <motion.div
-                      key={row.id}
-                      className={`
-                        absolute top-0 left-0 flex border-b cursor-pointer
-                        ${isDark
-                          ? 'border-gray-800/30 hover:border-gray-700/50'
-                          : 'border-gray-200/30 hover:border-gray-300/50'
-                        }
-                        ${isHovered
-                          ? isDark ? 'bg-gray-800/20' : 'bg-gray-50/50'
-                          : ''
-                        }
-                        ${log.isSkeleton ? 'animate-pulse' : ''}
-                      `}
-                      style={{
-                        height: `${virtualRow.size}px`,
-                        width: '100%',
-                        minWidth: '100%',
-                        top: `${virtualRow.start}px`
-                      }}
-                      initial={{ opacity: 0, x: -20, scale: 0.95 }}
-                      animate={{
-                        opacity: 1,
-                        x: 0,
-                        scale: isHovered ? 1.01 : 1,
-                        transition: {
-                          duration: 0.4,
-                          delay: index * 0.05,
-                          ease: [0.25, 0.46, 0.45, 0.94]
-                        }
-                      }}
-                      whileHover={{
-                        scale: 1.01,
-                        transition: { duration: 0.2 }
-                      }}
-                      onMouseEnter={() => setHoveredRow(virtualRow.index)}
-                      onMouseLeave={() => setHoveredRow(null)}
-                      onClick={() => onLogClick?.(log)}
-                    >
-                      {/* Background gradient based on level */}
-                      {!log.isSkeleton && (
-                        <motion.div
+                return (
+                  <div
+                    key={row.id}
+                    className={`
+                      absolute top-0 left-0 flex border-b cursor-pointer
+                      ${isDark
+                        ? 'border-gray-800/30 hover:border-gray-700/50'
+                        : 'border-gray-200/30 hover:border-gray-300/50'
+                      }
+                      ${isHovered
+                        ? isDark ? 'bg-gray-800/20' : 'bg-gray-50/50'
+                        : ''
+                      }
+                      ${log.isSkeleton ? '' : 'smooth-transition'}
+                      ${isHovered && !log.isSkeleton ? 'scale-[1.01]' : ''}
+                      ${!log.isSkeleton && !isInitialLoad ? 'animate-initial-hidden animate-fade-in-up-scale-small' : ''}
+                    `}
+                    style={{
+                      height: `${virtualRow.size}px`,
+                      width: '100%',
+                      minWidth: '100%',
+                      top: `${virtualRow.start}px`,
+                      animationDelay: !log.isSkeleton && !isInitialLoad ? `${index * 0.03}s` : '0s'
+                    }}
+                    onMouseEnter={() => setHoveredRow(virtualRow.index)}
+                    onMouseLeave={() => setHoveredRow(null)}
+                    onClick={() => onLogClick?.(log)}
+                  >
+                    {!log.isSkeleton && (
+                      <div
+                        className={`
+                          absolute inset-0 smooth-transition
+                          ${levelInfo.gradient}
+                        `}
+                        style={{
+                          opacity: isHovered ? 0.15 : 0.08
+                        }}
+                      />
+                    )}
+
+                    <div className="relative z-10 flex w-full">
+                      {row.getVisibleCells().map((cell, cellIdx) => (
+                        <div
+                          key={cell.id}
                           className={`
-                            absolute inset-0
-                            ${levelInfo.gradient}
+                            px-6 py-4 flex items-center overflow-hidden
+                            ${!log.isSkeleton && !isInitialLoad ? 'animate-initial-opacity animate-fade-in-opacity' : ''}
                           `}
-                          initial={{ opacity: 0.05 }}
-                          animate={{
-                            opacity: isHovered ? 0.15 : 0.08,
-                            transition: { duration: 0.3 }
+                          style={{
+                            width: columnWidths[cell.column.id] || cell.column.getSize(),
+                            minWidth: cell.column.columnDef.minSize,
+                            maxWidth: cell.column.columnDef.maxSize,
+                            animationDelay: !log.isSkeleton && !isInitialLoad ? `${(index * 0.03) + (cellIdx * 0.02)}s` : '0s'
                           }}
-                        />
-                      )}
+                        >
+                          <div className="truncate w-full">
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
 
-                      {/* Row content */}
-                      <div className="relative z-10 flex w-full">
-                        {row.getVisibleCells().map(cell => (
-                          <motion.div
-                            key={cell.id}
-                            className="px-6 py-4 flex items-center overflow-hidden"
-                            style={{
-                              width: columnWidths[cell.column.id] || cell.column.getSize(),
-                              minWidth: cell.column.columnDef.minSize,
-                              maxWidth: cell.column.columnDef.maxSize,
-                            }}
-                            initial={{ opacity: 0, y: 10 }}
-                            animate={{
-                              opacity: 1,
-                              y: 0,
-                              transition: {
-                                delay: (index * 0.05) + 0.1,
-                                duration: 0.3
-                              }
-                            }}
-                          >
-                            <div className="truncate w-full">
-                              {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                            </div>
-                          </motion.div>
-                        ))}
+                    {isHovered && !log.isSkeleton && (
+                      <div 
+                        className="absolute right-4 top-1/2 transform -translate-y-1/2 animate-initial-right-small animate-fade-in-right-small"
+                        style={{ animationDuration: '0.2s' }}
+                      >
+                        <ExternalLink className="h-4 w-4 text-gray-400 dark:text-gray-500" />
                       </div>
-
-                      {/* Hover indicator */}
-                      <AnimatePresence>
-                        {isHovered && !log.isSkeleton && (
-                          <motion.div
-                            className="absolute right-4 top-1/2 transform -translate-y-1/2"
-                            initial={{ opacity: 0, scale: 0.8, x: 10 }}
-                            animate={{
-                              opacity: 1,
-                              scale: 1,
-                              x: 0,
-                              transition: { duration: 0.2 }
-                            }}
-                            exit={{
-                              opacity: 0,
-                              scale: 0.8,
-                              x: 10,
-                              transition: { duration: 0.15 }
-                            }}
-                          >
-                            <ExternalLink className="h-4 w-4 text-gray-400 dark:text-gray-500" />
-                          </motion.div>
-                        )}
-                      </AnimatePresence>
-                    </motion.div>
-                  );
-                })}
-              </AnimatePresence>
-            </motion.div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
           ) : (
             <div className="flex flex-col items-center justify-center h-full text-center p-12 w-full">
               <div className={`
@@ -832,13 +735,14 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
                   ? 'bg-gray-800/30 border border-gray-700/50'
                   : 'bg-white/50 border border-gray-200/50'
                 }
+                animate-initial-scale animate-scale-spring delay-300
               `}>
-                <Database className={`h-16 w-16 mb-4 mx-auto ${isDark ? 'text-gray-600' : 'text-gray-400'}`} />
+                <Database className={`h-16 w-16 mb-4 mx-auto ${isDark ? 'text-gray-600' : 'text-gray-400'} animate-initial-rotate animate-rotate-in delay-400`} />
               </div>
-              <h3 className={`text-xl font-semibold mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'}`}>
+              <h3 className={`text-xl font-semibold mb-2 ${isDark ? 'text-gray-300' : 'text-gray-700'} animate-initial-down animate-fade-in-down delay-500`}>
                 No logs available
               </h3>
-              <p className={`text-sm max-w-md ${isDark ? 'text-gray-500' : 'text-gray-600'}`}>
+              <p className={`text-sm max-w-md ${isDark ? 'text-gray-500' : 'text-gray-600'} animate-initial-up-small animate-fade-in-up-small delay-600`}>
                 Logs will appear here as scraping operations run. Start a scraping job to see real-time logs.
               </p>
             </div>
@@ -853,11 +757,12 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
               ? 'border-gray-800/50 bg-gray-900/30 text-gray-400' 
               : 'border-gray-200/50 bg-white/30 text-gray-600'
             }
+            animate-initial-up-small animate-fade-in-up-small delay-700
           `}>
             <div className="flex items-center gap-4">
               <span>Showing {rows.length} logs</span>
               {logs.some(l => l.isSkeleton) && (
-                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+                <div className="flex items-center gap-2 text-amber-600 dark:text-amber-400 animate-initial-left animate-fade-in-left delay-800">
                   <Loader2 className="h-3 w-3 animate-spin" />
                   <span>Loading more logs...</span>
                 </div>
@@ -869,8 +774,8 @@ const VirtualizedLogTable: React.FC<VirtualizedLogTableProps> = ({
             </div>
           </div>
         )}
-      </motion.div>
-    </motion.div>
+      </div>
+    </div>
   );
 };
 

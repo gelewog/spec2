@@ -235,6 +235,11 @@ export class ScrapingManager {
   private eventBuffer: Array<{ event: string; data: any; timestamp: number }> = [];
   private eventDebounceTimers = new Map<string, NodeJS.Timeout>();
 
+  // OPTIMIZED: Log batching for performance
+  private logBatchBuffer: Array<{ event: string; data: any; timestamp: number }> = [];
+  private logBatchTimer: NodeJS.Timeout | null = null;
+  private rafId: number | null = null;
+
   // Operation locking to prevent race conditions
   private operationLocks = new Map<string, Promise<any>>();
   private sessionLocks = new Map<string, boolean>();
@@ -373,10 +378,6 @@ export class ScrapingManager {
         }
 
         console.log(`🆕 Fresh start: resetting counters but continuing from ID ${startId} (was ${stoppedSession.progress.currentId})`);
-
-        // Clean up the old stopped session
-        this.sessions.delete(stoppedSession.sessionId);
-        await this.deleteSessionFromDB(stoppedSession.sessionId);
       }
 
       session = {
@@ -396,8 +397,15 @@ export class ScrapingManager {
 
       console.log(`📊 Starting ${freshStart ? 'FRESH' : 'NEW'} session ${sessionId}: ${session.startId} to ${session.endId} (${session.progress.total} items)`);
 
-      // Save to database
+      // Save new session to database first
       await this.saveSessionToDB(session);
+
+      // Only after successful save, clean up the old stopped session
+      if (stoppedSession && freshStart) {
+        console.log(`🧹 Cleaning up old stopped session ${stoppedSession.sessionId}`);
+        this.sessions.delete(stoppedSession.sessionId);
+        await this.deleteSessionFromDB(stoppedSession.sessionId);
+      }
     }
 
     this.sessions.set(sessionId, session);
@@ -1039,7 +1047,7 @@ export class ScrapingManager {
   }
 
   /**
-   * Broadcast log updates for real-time UI updates
+   * OPTIMIZED: Broadcast log updates with batching and throttling for performance
    */
   private broadcastLogUpdate(session: ScrapingSession, itemId: number, level: 'info' | 'success' | 'warning' | 'error', message: string, duration: number | null, deviceName?: string): void {
     const logData = {
@@ -1057,8 +1065,54 @@ export class ScrapingManager {
 
     console.log(`📡 Broadcasting log update: ${level} - ${message} - ${deviceName || `Item ${itemId}`}`);
 
-    // Use debounced broadcasting to prevent UI flooding
-    this.broadcastEvent('scraping-log-update', logData, 150);
+    // OPTIMIZED: Add to batch buffer instead of immediate broadcast
+    this.logBatchBuffer.push({
+      event: 'scraping-log-update',
+      data: logData,
+      timestamp: Date.now()
+    });
+
+    // OPTIMIZED: Use requestAnimationFrame for throttling
+    if (this.rafId === null) {
+      this.rafId = requestAnimationFrame(() => {
+        this.processLogBatch();
+        this.rafId = null;
+      });
+    }
+  }
+
+  /**
+   * OPTIMIZED: Process batched log updates with increased debounce
+   */
+  private processLogBatch(): void {
+    if (this.logBatchBuffer.length === 0) return;
+
+    // Clear existing timer
+    if (this.logBatchTimer) {
+      clearTimeout(this.logBatchTimer);
+    }
+
+    // OPTIMIZED: Increased debounce from 150ms to 500ms
+    this.logBatchTimer = setTimeout(() => {
+      const batchSize = Math.min(this.logBatchBuffer.length, 10); // Max 10 logs per batch
+      const batchToSend = this.logBatchBuffer.splice(0, batchSize);
+
+      // Send batched logs
+      batchToSend.forEach(({ event, data }) => {
+        const eventToSend = new CustomEvent(event, { detail: data });
+        this.eventEmitter.dispatchEvent(eventToSend);
+      });
+
+      // If more logs remain, schedule next batch
+      if (this.logBatchBuffer.length > 0) {
+        this.rafId = requestAnimationFrame(() => {
+          this.processLogBatch();
+          this.rafId = null;
+        });
+      }
+
+      this.logBatchTimer = null;
+    }, 500); // Increased debounce time
   }
 
   async pauseSession(sessionId: string): Promise<boolean> {
@@ -1092,13 +1146,20 @@ export class ScrapingManager {
         }
       }
 
-      // THIRD: NOW set pause flag to prevent new progress updates AFTER all operations complete
+      // THIRD: Force abort any remaining HTTP requests using AbortController
+      const abortController = this.abortControllers.get(sessionId);
+      if (abortController && !abortController.signal.aborted) {
+        console.log('🛑 Force aborting any remaining HTTP requests');
+        abortController.abort();
+      }
+
+      // FOURTH: NOW set pause flag to prevent new progress updates AFTER all operations complete
       session.isPausedOrStopping = true;
 
-      // FOURTH: Additional safety check - wait a bit more to ensure all async operations settle
+      // FIFTH: Additional safety check - wait a bit more to ensure all async operations settle
       await new Promise(resolve => setTimeout(resolve, 200));
 
-      // FIFTH: Transition to paused state
+      // SIXTH: Transition to paused state
       const success = session.stateMachine.transition(SessionState.PAUSED);
       if (!success) {
         console.error('❌ Failed to transition to paused state');
@@ -1109,17 +1170,15 @@ export class ScrapingManager {
       session.status = SessionState.PAUSED;
       session.updatedAt = new Date();
 
-      // SIXTH: Clean up abort controller
-      const abortController = this.abortControllers.get(sessionId);
+      // SEVENTH: Clean up abort controller
       if (abortController) {
-        // Only remove from map since orchestrator.interrupt() already aborted it
         this.abortControllers.delete(sessionId);
       }
 
-      // SEVENTH: Update database
+      // EIGHTH: Update database
       await this.updateSessionInDB(session);
 
-      // EIGHTH: Update UI in correct order - ONLY after confirming all operations are complete
+      // NINTH: Update UI in correct order - ONLY after confirming all operations are complete
       // 1. Clear batch progress first
       const finalBatchProgress = {
         currentBatch: [],
@@ -1191,13 +1250,20 @@ export class ScrapingManager {
         }
       }
 
-      // THIRD: Set stop flag to prevent new progress updates AFTER all operations complete
+      // THIRD: Force abort any remaining HTTP requests using AbortController
+      const abortController = this.abortControllers.get(sessionId);
+      if (abortController && !abortController.signal.aborted) {
+        console.log('🛑 Force aborting any remaining HTTP requests');
+        abortController.abort();
+      }
+
+      // FOURTH: Set stop flag to prevent new progress updates AFTER all operations complete
       session.isPausedOrStopping = true;
 
-      // FOURTH: Additional safety check - wait a bit more to ensure all async operations settle
+      // FIFTH: Additional safety check - wait a bit more to ensure all async operations settle
       await new Promise(resolve => setTimeout(resolve, 200));
 
-      // FIFTH: Now transition to stopped state and cleanup
+      // SIXTH: Now transition to stopped state and cleanup
       const success = session.stateMachine.transition(SessionState.STOPPED);
       if (!success) return false;
 
@@ -1205,16 +1271,14 @@ export class ScrapingManager {
       session.updatedAt = new Date();
       session.endTime = new Date();
 
-      // SIXTH: Clean up abort controller (same as pause - don't abort again)
-      const abortController = this.abortControllers.get(sessionId);
+      // SEVENTH: Clean up abort controller
       if (abortController) {
-        // Only remove from map since orchestrator.interrupt() already aborted it
         this.abortControllers.delete(sessionId);
       }
 
       await this.updateSessionInDB(session);
 
-      // SEVENTH: Update UI in correct order - ONLY after confirming all operations are complete
+      // EIGHTH: Update UI in correct order - ONLY after confirming all operations are complete
       // 1. Clear batch progress first
       const finalBatchProgress = {
         currentBatch: [],
@@ -1540,6 +1604,17 @@ export class ScrapingManager {
       clearTimeout(timer);
     }
     this.eventDebounceTimers.clear();
+
+    // OPTIMIZED: Clear log batching resources
+    this.logBatchBuffer.length = 0;
+    if (this.logBatchTimer) {
+      clearTimeout(this.logBatchTimer);
+      this.logBatchTimer = null;
+    }
+    if (this.rafId !== null) {
+      cancelAnimationFrame(this.rafId);
+      this.rafId = null;
+    }
 
     console.log('🧹 Forced cleanup completed');
   }

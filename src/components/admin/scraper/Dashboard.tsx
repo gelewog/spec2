@@ -408,6 +408,11 @@ function DashboardContent({
   // useEffect(() => {
   //   // Polling logic removed to prevent conflicts with ScrapingDashboard polling
   // }, [scrapingLogs, updateScrapingLogs]);
+  // The ScrapingDashboard.tsx component now handles polling with reduced frequency
+  // This prevents race conditions and excessive API calls
+  // useEffect(() => {
+  //   // Polling logic removed to prevent conflicts with ScrapingDashboard polling
+  // }, [scrapingLogs, updateScrapingLogs]);
 
   // Simplified skeleton cleanup - only remove very old skeletons without API polling
   useEffect(() => {
